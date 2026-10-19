@@ -10,7 +10,7 @@ import { listPersonalRecords } from "@/backend/services/personalRecords";
 import { listWorkoutLogs } from "@/backend/services/workouts";
 import { listTodaysFoodLogs } from "@/backend/services/nutrition";
 import { getFitnessProfile } from "@/backend/services/fitnessProfile";
-import { daysUntil, getIstHour, greetingForHour, isWithinMinutes } from "@/frontend/lib/date";
+import { daysBetweenIstDates, daysUntil, getIstDateString, getIstHour, greetingForHour, isWithinMinutes } from "@/frontend/lib/date";
 import { buildMemberSnapshot } from "@/frontend/lib/memberSnapshot";
 import { StatCard, Skeleton } from "@/frontend/components/dashboard/Primitives";
 import PersonalNoteArea from "@/frontend/components/dashboard/PersonalNoteArea";
@@ -24,6 +24,14 @@ import WorkoutPromptBanner from "@/frontend/components/dashboard/WorkoutPromptBa
 import RestTimerPill from "@/frontend/components/dashboard/RestTimerPill";
 import FitnessProfileNudge from "@/frontend/components/dashboard/FitnessProfileNudge";
 import GeneratePlanBar from "@/frontend/components/dashboard/GeneratePlanBar";
+import DashboardTour from "@/frontend/components/dashboard/DashboardTour";
+
+// How new a member has to be to still get the first-visit tour — not just
+// "hasn't seen it yet" (DashboardTour's own localStorage flag), since that
+// alone would also replay it for a long-time member who simply cleared
+// their browser data or opened the dashboard on a new device, which reads
+// as condescending rather than helpful once you've actually used the app.
+const TOUR_ELIGIBLE_DAYS = 3;
 
 const GREETING_SUBLINES: Record<string, string> = {
   "Good Morning": "Early floor time — get the first set in.",
@@ -184,9 +192,12 @@ export default async function DashboardPage() {
   const checkedIn = attendanceStatus.checkedIn;
   const greeting = greetingForHour(getIstHour());
   const greetingLine = GREETING_SUBLINES[greeting] ?? GREETING_SUBLINES["Good Morning"];
+  const isNewMember = member ? daysBetweenIstDates(member.joinedAt, getIstDateString()) <= TOUR_ELIGIBLE_DAYS : false;
 
   return (
     <div className="px-gutter-mobile lg:px-gutter-desktop py-8 max-w-(--container-max) mx-auto">
+      {isNewMember && <DashboardTour />}
+
       {/* DashboardHeader (dashboard/layout.tsx) already says "Welcome Back
           {fullName}" persistently above this on every route — repeating the
           name here would just be redundant, so this stays purely
@@ -207,7 +218,7 @@ export default async function DashboardPage() {
           require scrolling past everything else. Distinct from that full
           "Quick Actions" link grid further down, which covers every
           dashboard route rather than just these four. */}
-      <div className={`grid grid-cols-2 lg:grid-cols-4 gap-3 ${checkedIn ? "mb-6" : "mb-2"}`}>
+      <div data-tour-id="quick-actions-top" className={`grid grid-cols-2 lg:grid-cols-4 gap-3 ${checkedIn ? "mb-6" : "mb-2"}`}>
         <QuickActionCard
           href="/dashboard/workouts?beastMode=open"
           icon="bolt"
@@ -262,9 +273,13 @@ export default async function DashboardPage() {
         </p>
       )}
 
-      <AttendanceCheckInButton initialStatus={attendanceStatus} />
+      <div data-tour-id="checkin">
+        <AttendanceCheckInButton initialStatus={attendanceStatus} />
+      </div>
 
-      <WorkoutTimerWidget />
+      <div data-tour-id="workout-timer">
+        <WorkoutTimerWidget />
+      </div>
 
       <PersonalRecordsBar />
 

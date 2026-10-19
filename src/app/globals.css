@@ -1117,3 +1117,72 @@ body {
   animation: tv-page-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+/* ── Dashboard tour (DashboardTour.tsx, driver.js) ───────────────────────
+   driver.js ships a generic light-theme popover (see node_modules/driver.js/
+   dist/driver.css — real class names read directly from there, not guessed).
+   Scoped under .ff-tour-popover (passed as driver()'s popoverClass) instead
+   of overriding .driver-popover globally, so this only ever affects this
+   app's own tour, never a future unrelated use of the library. */
+.driver-popover.ff-tour-popover {
+  background-color: var(--color-surface-container-low);
+  color: var(--color-on-surface);
+  border: 1px solid var(--color-surface-variant);
+  border-radius: 1rem;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
+  padding: 20px;
+}
+.ff-tour-popover .driver-popover-title {
+  font-family: var(--font-display, inherit);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--color-on-surface);
+  font-size: 1.05rem;
+}
+.ff-tour-popover .driver-popover-description {
+  color: var(--color-tertiary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  margin-top: 6px;
+}
+.ff-tour-popover .driver-popover-close-btn {
+  color: var(--color-tertiary);
+}
+.ff-tour-popover .driver-popover-close-btn:hover,
+.ff-tour-popover .driver-popover-close-btn:focus-visible {
+  color: var(--color-on-surface);
+}
+.ff-tour-popover .driver-popover-footer {
+  margin-top: 16px;
+}
+.ff-tour-popover .driver-popover-progress-text {
+  color: var(--color-tertiary);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.ff-tour-popover .driver-popover-footer-btn {
+  background-color: var(--color-surface-container);
+  color: var(--color-on-surface);
+  border: 1px solid var(--color-surface-variant);
+  border-radius: 0.5rem;
+  padding: 6px 14px;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.ff-tour-popover .driver-popover-footer-btn:hover,
+.ff-tour-popover .driver-popover-footer-btn:focus {
+  background-color: var(--color-surface-container-high);
+}
+/* After the shared footer-btn rule above, same specificity — source order
+   decides, so this wins and gives just the forward action the brand accent. */
+.ff-tour-popover .driver-popover-next-btn {
+  background-color: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+  border-color: var(--color-primary-container);
+}
+.ff-tour-popover .driver-popover-arrow {
+  border-color: var(--color-surface-container-low);
+}
+
