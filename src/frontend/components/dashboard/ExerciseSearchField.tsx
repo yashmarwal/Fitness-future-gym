@@ -29,7 +29,6 @@ const MAX_RECENT = 5;
 // Panel geometry, used to decide where it can open.
 const PANEL_HEADER_PX = 34;
 const LIST_MAX_PX = 288;
-const LIST_MIN_PX = 112;
 const COMFORT_PX = 220; // below this much room the panel flips upward
 const PANEL_MAX_WIDTH_PX = 360;
 const NARROW_INPUT_PX = 280; // inputs narrower than this get a wider panel
@@ -125,6 +124,7 @@ export default function ExerciseSearchField({
   const inputId = `${uid}-input`;
   const listId = `${uid}-list`;
   const boxRef = useRef<HTMLDivElement>(null);
+  const settleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<{ key: string; index: number }>({ key: "", index: -1 });
@@ -206,7 +206,12 @@ export default function ExerciseSearchField({
     const above = rect.top - viewTop - EDGE_GUTTER_PX;
     const up = below < COMFORT_PX && above > below;
     const room = (up ? above : below) - PANEL_HEADER_PX - EDGE_GUTTER_PX;
-    const maxHeight = Math.max(LIST_MIN_PX, Math.min(LIST_MAX_PX, Math.floor(room)));
+    // Clamped to a MAXIMUM of LIST_MAX_PX only — never forced up to some
+    // minimum regardless of real room, which used to make the panel taller
+    // than the space actually available (worst on a phone with the keyboard
+    // up, where "above" can be well under 100px), pushing its top off the
+    // visible viewport entirely rather than just showing fewer rows.
+    const maxHeight = Math.max(0, Math.min(LIST_MAX_PX, Math.floor(room)));
 
     // A narrow input (the planner's name column) gets a wider panel so names
     // fit, but never past the screen edges. Normal-width inputs keep their own width.
@@ -240,6 +245,16 @@ export default function ExerciseSearchField({
       vv.removeEventListener("scroll", measure);
     };
   }, [open, measure]);
+
+  // Clears the onFocus "let the scroll settle" timeout below if the field
+  // unmounts (navigating away right after tapping in) or blurs before it
+  // fires — otherwise it'd call measure()'s setLayout on a field that's no
+  // longer there.
+  useEffect(() => {
+    return () => {
+      if (settleTimeoutRef.current) clearTimeout(settleTimeoutRef.current);
+    };
+  }, []);
 
   function choose(row: Row) {
     setOpen(false);
@@ -281,7 +296,7 @@ export default function ExerciseSearchField({
         {label}
       </label>
 
-      <div ref={boxRef} className="relative">
+      <div ref={boxRef} className="relative scroll-mt-4">
         <span
           className={`material-symbols-outlined pointer-events-none absolute top-1/2 -translate-y-1/2 leading-none text-tertiary ${
             compact ? "left-2.5 text-base" : "left-3 text-lg"
@@ -297,10 +312,27 @@ export default function ExerciseSearchField({
             setOpen(true);
           }}
           onFocus={() => {
-            measure();
             setOpen(true);
+            measure();
+            // Scrolls the field toward the TOP of the viewport instead of
+            // leaving it wherever it happened to be on the page — on a long
+            // form, that's often near the bottom, where the keyboard leaves
+            // almost no real room either direction for the panel to open
+            // into (the exact "only fits one row, cramped against the
+            // input's own edges" complaint). The visualViewport "scroll"
+            // listener below (active while `open`) keeps re-measuring as
+            // this animates and the keyboard finishes sliding up, so the
+            // panel sizes itself correctly once everything settles.
+            boxRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+            // Belt-and-suspenders: the visualViewport listener should catch
+            // every step of the scroll + keyboard animation, but not every
+            // mobile browser fires it reliably for a JS-triggered smooth
+            // scroll — one more measure once things have had time to settle.
+            if (settleTimeoutRef.current) clearTimeout(settleTimeoutRef.current);
+            settleTimeoutRef.current = setTimeout(measure, 400);
           }}
           onBlur={() => {
+            if (settleTimeoutRef.current) clearTimeout(settleTimeoutRef.current);
             setOpen(false);
             onBlur?.();
           }}
