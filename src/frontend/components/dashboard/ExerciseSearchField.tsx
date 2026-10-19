@@ -124,7 +124,7 @@ export default function ExerciseSearchField({
   const inputId = `${uid}-input`;
   const listId = `${uid}-list`;
   const boxRef = useRef<HTMLDivElement>(null);
-  const settleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const settlePollRef = useRef<number | null>(null);
 
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<{ key: string; index: number }>({ key: "", index: -1 });
@@ -246,15 +246,34 @@ export default function ExerciseSearchField({
     };
   }, [open, measure]);
 
-  // Clears the onFocus "let the scroll settle" timeout below if the field
-  // unmounts (navigating away right after tapping in) or blurs before it
-  // fires — otherwise it'd call measure()'s setLayout on a field that's no
-  // longer there.
-  useEffect(() => {
-    return () => {
-      if (settleTimeoutRef.current) clearTimeout(settleTimeoutRef.current);
+  function stopSettlePoll() {
+    if (settlePollRef.current != null) cancelAnimationFrame(settlePollRef.current);
+    settlePollRef.current = null;
+  }
+
+  // Keeps calling measure() on every animation frame for ~1s after focus,
+  // instead of guessing one fixed delay. Neither how long a given phone's
+  // keyboard takes to finish animating in, nor whether the browser does its
+  // own extra scroll-the-focused-input-into-view on top of the explicit
+  // scrollIntoView below, is something JS can predict — polling for a
+  // bounded stretch catches whatever frame things actually settle on,
+  // instead of measuring once at a guessed moment and getting a stale
+  // mid-animation rect if that guess was wrong (which is what let the
+  // panel still render cramped/clipped on at least one real device).
+  function startSettlePoll() {
+    stopSettlePoll();
+    const deadline = performance.now() + 1000;
+    const tick = (t: number) => {
+      measure();
+      settlePollRef.current = t < deadline ? requestAnimationFrame(tick) : null;
     };
-  }, []);
+    settlePollRef.current = requestAnimationFrame(tick);
+  }
+
+  // Stops the poll above if the field unmounts (navigating away right after
+  // tapping in) or blurs before the 1s window is up — otherwise it'd keep
+  // calling measure()'s setLayout on a field that's no longer there.
+  useEffect(() => stopSettlePoll, []);
 
   function choose(row: Row) {
     setOpen(false);
@@ -319,20 +338,12 @@ export default function ExerciseSearchField({
             // form, that's often near the bottom, where the keyboard leaves
             // almost no real room either direction for the panel to open
             // into (the exact "only fits one row, cramped against the
-            // input's own edges" complaint). The visualViewport "scroll"
-            // listener below (active while `open`) keeps re-measuring as
-            // this animates and the keyboard finishes sliding up, so the
-            // panel sizes itself correctly once everything settles.
+            // input's own edges" complaint).
             boxRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
-            // Belt-and-suspenders: the visualViewport listener should catch
-            // every step of the scroll + keyboard animation, but not every
-            // mobile browser fires it reliably for a JS-triggered smooth
-            // scroll — one more measure once things have had time to settle.
-            if (settleTimeoutRef.current) clearTimeout(settleTimeoutRef.current);
-            settleTimeoutRef.current = setTimeout(measure, 400);
+            startSettlePoll();
           }}
           onBlur={() => {
-            if (settleTimeoutRef.current) clearTimeout(settleTimeoutRef.current);
+            stopSettlePoll();
             setOpen(false);
             onBlur?.();
           }}
