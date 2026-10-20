@@ -304,13 +304,15 @@ body {
 }
 
 /* A slow ring around "today" while it's still untrained, to nudge a check-in. */
+/* Blue, matching DashboardSnapshot's "This week" section — the only place
+   this is used, recolored alongside that section's own blue accent. */
 @keyframes snap-ring {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(255, 90, 31, 0.55);
+    box-shadow: 0 0 0 0 rgba(96, 165, 250, 0.55);
   }
   50% {
-    box-shadow: 0 0 0 5px rgba(255, 90, 31, 0);
+    box-shadow: 0 0 0 5px rgba(96, 165, 250, 0);
   }
 }
 

@@ -92,8 +92,8 @@ const BALANCE_COLOR: Record<string, string> = {
 
 const HEAT_LEVEL: Record<0 | 1 | 2, string> = {
   0: "bg-surface-container border border-surface-variant/50",
-  1: "bg-primary-container/45",
-  2: "bg-primary-container",
+  1: "bg-sky-400/45",
+  2: "bg-sky-400",
 };
 
 const STANDOUT_ICONS = new Set(["calendar_month", "stars", "local_fire_department", "accessibility_new", "bolt"]);
@@ -114,6 +114,8 @@ function Block({
   delay,
   played,
   wide,
+  accent = "text-primary-container",
+  dot = "bg-primary-container",
   children,
 }: {
   title: string;
@@ -122,14 +124,21 @@ function Block({
   delay: number;
   played: boolean;
   wide?: boolean;
+  /** Icon color for this section's header — defaults to brand orange.
+   * Matches the same category palette the Quick Actions cards use, so a
+   * section about training reads blue, nutrition reads yellow, etc. */
+  accent?: string;
+  /** The small leading dot's background — normally the solid-color version
+   * of `accent` (Tailwind's text and bg utilities share the same shade number). */
+  dot?: string;
   children: ReactNode;
 }) {
   return (
     <div style={{ animationDelay: `${delay}ms` }} className={`min-w-0 ${wide ? "lg:col-span-2" : ""} ${played ? "animate-snap-in" : "opacity-0"}`}>
       <div className="flex items-center justify-between gap-3 mb-2.5">
         <span className="flex items-center gap-2 font-label text-[10px] uppercase tracking-widest text-outline">
-          <span className="w-1 h-3.5 rounded-full bg-primary-container shrink-0" aria-hidden="true" />
-          <span className="material-symbols-outlined text-sm leading-none text-primary-container">{icon}</span>
+          <span className={`w-1 h-3.5 rounded-full shrink-0 ${dot}`} aria-hidden="true" />
+          <span className={`material-symbols-outlined text-sm leading-none ${accent}`}>{icon}</span>
           {title}
         </span>
         {aside}
@@ -148,6 +157,7 @@ function Tile({
   sub,
   played,
   delay,
+  accent = "text-primary-container",
 }: {
   href: string;
   icon: string;
@@ -157,6 +167,10 @@ function Tile({
   sub: string;
   played: boolean;
   delay: number;
+  /** Icon + value color — one of the four Key Numbers tiles, each tied to
+   * its own Quick Action category (streak/training/nutrition/attendance)
+   * rather than all sharing the same brand orange. */
+  accent?: string;
 }) {
   return (
     <Link
@@ -167,10 +181,10 @@ function Tile({
       }`}
     >
       <span className="flex items-center gap-1 font-label text-[9px] uppercase tracking-wider text-outline">
-        <span className="material-symbols-outlined text-sm leading-none text-primary-container">{icon}</span>
+        <span className={`material-symbols-outlined text-sm leading-none ${accent}`}>{icon}</span>
         {label}
       </span>
-      <span className="font-display text-2xl leading-none text-on-surface tabular-nums whitespace-nowrap">
+      <span className={`font-display text-2xl leading-none tabular-nums whitespace-nowrap ${accent}`}>
         <AnimatedNumber value={value} active={played} />
         <span className="font-label text-[10px] uppercase tracking-wide text-tertiary ml-1">{unit}</span>
       </span>
@@ -179,10 +193,12 @@ function Tile({
   );
 }
 
+// Only ever used inside the Habits & Plan block below, so its icon matches
+// that section's slate accent rather than the default brand orange.
 function Chip({ icon, children }: { icon: string; children: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-1.5 bg-surface-container border border-surface-variant/40 rounded-full px-2.5 py-1.5 font-label text-[10px] uppercase tracking-wider text-on-surface">
-      <span className="material-symbols-outlined text-sm leading-none text-primary-container">{icon}</span>
+      <span className="material-symbols-outlined text-sm leading-none text-slate-400">{icon}</span>
       {children}
     </span>
   );
@@ -268,7 +284,7 @@ export default function DashboardSnapshot({ snapshot }: { snapshot: MemberSnapsh
                 key={day.date}
                 style={{ animationDelay: `${300 + i * 60}ms` }}
                 className={`block w-2 h-2 ${
-                  day.trained ? "bg-primary-container" : day.isToday ? "border border-primary-container/70" : "bg-surface-variant/70"
+                  day.trained ? "bg-blue-400" : day.isToday ? "border border-blue-400/70" : "bg-surface-variant/70"
                 } ${revealed ? "animate-snap-pop" : "opacity-0"}`}
               />
             ))}
@@ -284,10 +300,11 @@ export default function DashboardSnapshot({ snapshot }: { snapshot: MemberSnapsh
         </span>
       </button>
 
-      {/* Weekly-goal progress, always visible under the bar. */}
+      {/* Weekly-goal progress, always visible under the bar — blue to match
+          the "This week" section below, which is the same trained-days metric. */}
       <span aria-hidden="true" className="block h-0.5 bg-surface-container-high">
         <span
-          className="block h-full bg-primary-container origin-left transition-transform duration-1000 ease-out motion-reduce:transition-none"
+          className="block h-full bg-blue-400 origin-left transition-transform duration-1000 ease-out motion-reduce:transition-none"
           style={{ transform: `scaleX(${revealed ? goalPct / 100 : 0})`, transitionDelay: "400ms" }}
         />
       </span>
@@ -301,12 +318,12 @@ export default function DashboardSnapshot({ snapshot }: { snapshot: MemberSnapsh
       >
         <div className="min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 grid gap-x-8 gap-y-5 lg:grid-cols-2 items-start">
-            {/* THIS WEEK */}
-            <Block title="This week" icon="calendar_month" delay={blockDelay(0)} played={hasOpened}>
+            {/* THIS WEEK — blue, matching Log A Workout's training color */}
+            <Block title="This week" icon="calendar_month" delay={blockDelay(0)} played={hasOpened} accent="text-blue-400" dot="bg-blue-400">
               <div className="flex items-end justify-between gap-3">
                 <div>
                   <p className="font-display leading-none text-on-surface">
-                    <span className="text-5xl text-primary-container tabular-nums">
+                    <span className="text-5xl text-blue-400 tabular-nums">
                       <AnimatedNumber value={week.trainedCount} active={hasOpened} duration={700} />
                     </span>
                     <span className="text-2xl text-tertiary">/7</span>
@@ -315,7 +332,7 @@ export default function DashboardSnapshot({ snapshot }: { snapshot: MemberSnapsh
                 </div>
                 <span
                   className={`flex items-center gap-1 px-2 py-1 rounded-full font-label text-[10px] uppercase tracking-wider ${
-                    delta > 0 ? "bg-primary-container/15 text-primary-container" : "bg-surface-container-high text-tertiary"
+                    delta > 0 ? "bg-blue-400/15 text-blue-400" : "bg-surface-container-high text-tertiary"
                   }`}
                 >
                   <span className="material-symbols-outlined text-sm leading-none">{delta > 0 ? "bolt" : "schedule"}</span>
@@ -331,9 +348,9 @@ export default function DashboardSnapshot({ snapshot }: { snapshot: MemberSnapsh
                         style={{ animationDelay: `${300 + i * 60}ms` }}
                         className={`absolute inset-0 flex items-center justify-center border ${
                           day.trained
-                            ? "bg-primary-container text-on-primary-container border-primary-container"
+                            ? "bg-blue-400 text-black border-blue-400"
                             : day.isToday
-                              ? "border-primary-container/70 text-primary-container"
+                              ? "border-blue-400/70 text-blue-400"
                               : "bg-surface-container border-surface-variant/60 text-outline"
                         } ${hasOpened ? "animate-snap-pop" : "opacity-0"}`}
                       >
@@ -345,7 +362,7 @@ export default function DashboardSnapshot({ snapshot }: { snapshot: MemberSnapsh
                     </span>
                     <span
                       aria-hidden="true"
-                      className={`font-label text-[9px] uppercase ${day.isToday ? "text-primary-container font-bold" : "text-outline"}`}
+                      className={`font-label text-[9px] uppercase ${day.isToday ? "text-blue-400 font-bold" : "text-outline"}`}
                     >
                       {day.label}
                     </span>
@@ -357,13 +374,13 @@ export default function DashboardSnapshot({ snapshot }: { snapshot: MemberSnapsh
               <div className="mt-4">
                 <div className="flex items-center justify-between font-label text-[9px] uppercase tracking-wider text-tertiary">
                   <span>Weekly goal · {week.goal} days</span>
-                  <span className={week.goalRemaining === 0 ? "text-primary-container" : ""}>
+                  <span className={week.goalRemaining === 0 ? "text-blue-400" : ""}>
                     {week.goalRemaining === 0 ? "Reached" : `${week.goalRemaining} to go`}
                   </span>
                 </div>
                 <span className="block mt-1.5 h-1.5 bg-surface-container-high">
                   <span
-                    className="block h-full bg-primary-container transition-[width] duration-1000 ease-out motion-reduce:transition-none"
+                    className="block h-full bg-blue-400 transition-[width] duration-1000 ease-out motion-reduce:transition-none"
                     style={{ width: hasOpened ? `${goalPct}%` : "0%", transitionDelay: "600ms" }}
                   />
                 </span>
@@ -382,6 +399,7 @@ export default function DashboardSnapshot({ snapshot }: { snapshot: MemberSnapsh
                   sub={`Best ${streak.best}`}
                   played={hasOpened}
                   delay={300}
+                  accent="text-amber-400"
                 />
                 <Tile
                   href="/dashboard/workouts"
@@ -392,6 +410,7 @@ export default function DashboardSnapshot({ snapshot }: { snapshot: MemberSnapsh
                   sub={`${lifting.sets} ${lifting.sets === 1 ? "set" : "sets"} · ${lifting.exercises} ${lifting.exercises === 1 ? "exercise" : "exercises"}`}
                   played={hasOpened}
                   delay={380}
+                  accent="text-blue-400"
                 />
                 <Tile
                   href="/dashboard/nutrition"
@@ -402,6 +421,7 @@ export default function DashboardSnapshot({ snapshot }: { snapshot: MemberSnapsh
                   sub={nutrition.meals > 0 ? `${nutrition.proteinG}g protein` : "Nothing logged"}
                   played={hasOpened}
                   delay={460}
+                  accent="text-yellow-400"
                 />
                 <Tile
                   href="/dashboard/attendance"
@@ -410,6 +430,7 @@ export default function DashboardSnapshot({ snapshot }: { snapshot: MemberSnapsh
                   value={activity.sessions}
                   unit={activity.sessions === 1 ? "day" : "days"}
                   sub={`${activity.perWeek} per week`}
+                  accent="text-sky-400"
                   played={hasOpened}
                   delay={540}
                 />
@@ -424,12 +445,14 @@ export default function DashboardSnapshot({ snapshot }: { snapshot: MemberSnapsh
               )}
             </Block>
 
-            {/* ACTIVITY HEATMAP */}
+            {/* ACTIVITY HEATMAP — sky, matching the "Last 4 weeks" tile above */}
             <Block
               title="Last 4 weeks"
               icon="today"
               delay={blockDelay(2)}
               played={hasOpened}
+              accent="text-sky-400"
+              dot="bg-sky-400"
               aside={
                 <span className="font-label text-[9px] uppercase tracking-wider text-tertiary">{activity.sessions} active days</span>
               }
@@ -440,7 +463,7 @@ export default function DashboardSnapshot({ snapshot }: { snapshot: MemberSnapsh
                     key={cell.date}
                     title={`${cell.date}${cell.level > 0 ? " — trained" : ""}`}
                     style={{ animationDelay: `${350 + ((i % 7) + Math.floor(i / 7)) * 28}ms` }}
-                    className={`h-6 ${HEAT_LEVEL[cell.level]} ${cell.isToday ? "ring-1 ring-primary-container ring-offset-1 ring-offset-surface-container-low" : ""} ${
+                    className={`h-6 ${HEAT_LEVEL[cell.level]} ${cell.isToday ? "ring-1 ring-sky-400 ring-offset-1 ring-offset-surface-container-low" : ""} ${
                       hasOpened ? "animate-snap-pop" : "opacity-0"
                     }`}
                   />
@@ -458,8 +481,8 @@ export default function DashboardSnapshot({ snapshot }: { snapshot: MemberSnapsh
               </div>
             </Block>
 
-            {/* MUSCLE BALANCE */}
-            <Block title="Muscle balance · 7 days" icon="accessibility_new" delay={blockDelay(4)} played={hasOpened}>
+            {/* MUSCLE BALANCE — fuchsia, matching Muscle Progress's Quick Action color */}
+            <Block title="Muscle balance · 7 days" icon="accessibility_new" delay={blockDelay(4)} played={hasOpened} accent="text-fuchsia-400" dot="bg-fuchsia-400">
               {balance.parts.length > 0 ? (
                 <>
                   <div className="flex h-3 w-full gap-px bg-surface-container-high" role="img" aria-label={balance.parts.map((p) => `${p.category} ${p.pct}%`).join(", ")}>
@@ -490,14 +513,16 @@ export default function DashboardSnapshot({ snapshot }: { snapshot: MemberSnapsh
               )}
             </Block>
 
-            {/* NUTRITION */}
+            {/* NUTRITION — yellow, matching Log Food's Quick Action color */}
             <Block
               title="Nutrition today"
               icon="restaurant"
               delay={blockDelay(5)}
               played={hasOpened}
+              accent="text-yellow-400"
+              dot="bg-yellow-400"
               aside={
-                <Link href="/dashboard/nutrition" className="font-label text-[9px] uppercase tracking-wider text-primary-container hover:underline">
+                <Link href="/dashboard/nutrition" className="font-label text-[9px] uppercase tracking-wider text-yellow-400 hover:underline">
                   Log food
                 </Link>
               }
@@ -505,7 +530,7 @@ export default function DashboardSnapshot({ snapshot }: { snapshot: MemberSnapsh
               {nutrition.meals > 0 ? (
                 <>
                   <p className="font-display leading-none text-on-surface">
-                    <span className="text-3xl tabular-nums">
+                    <span className="text-3xl tabular-nums text-yellow-400">
                       <AnimatedNumber value={nutrition.calories} active={hasOpened} />
                     </span>
                     <span className="font-label text-[10px] uppercase tracking-wide text-tertiary ml-1.5">
@@ -583,14 +608,18 @@ export default function DashboardSnapshot({ snapshot }: { snapshot: MemberSnapsh
               )}
             </Block>
 
-            {/* RANK */}
+            {/* RANK — fuchsia, same category as Muscle Balance above. The
+                tier.badge/tier.bar colors (bronze/silver/gold rank tiers)
+                are a separate, deliberate legend and stay untouched. */}
             <Block
               title="Strongest muscle"
               icon="military_tech"
               delay={blockDelay(7)}
               played={hasOpened}
+              accent="text-fuchsia-400"
+              dot="bg-fuchsia-400"
               aside={
-                <Link href="/dashboard/progress" className="font-label text-[9px] uppercase tracking-wider text-primary-container hover:underline">
+                <Link href="/dashboard/progress" className="font-label text-[9px] uppercase tracking-wider text-fuchsia-400 hover:underline">
                   All ranks
                 </Link>
               }
@@ -623,7 +652,9 @@ export default function DashboardSnapshot({ snapshot }: { snapshot: MemberSnapsh
             </Block>
 
             {/* HABITS + MEMBERSHIP */}
-            <Block title="Habits & plan" icon="schedule" delay={blockDelay(8)} played={hasOpened}>
+            {/* HABITS & PLAN — slate, matching Exercise Library's reference color
+                (this section is about you/your account, not a trainable category) */}
+            <Block title="Habits & plan" icon="schedule" delay={blockDelay(8)} played={hasOpened} accent="text-slate-400" dot="bg-slate-400">
               <div className="flex flex-wrap gap-2">
                 {habits.bestDays.length > 0 && <Chip icon="calendar_month">Best {habits.bestDays.map((d) => d.slice(0, 3)).join(" & ")}</Chip>}
                 {habits.timeOfDay && <Chip icon="schedule">{habits.timeOfDay === "Mixed" ? "Any time of day" : `${habits.timeOfDay} person`}</Chip>}
