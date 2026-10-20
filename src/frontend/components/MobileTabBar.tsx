@@ -7,7 +7,7 @@ const TABS = [
   { href: "/", label: "Home", icon: "home" },
   { href: "/programs", label: "Programs", icon: "fitness_center" },
   { href: "/membership", label: "Passes", icon: "badge" },
-  { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
+  { href: "/location", label: "Location", icon: "location_on" },
   { href: "/calculator", label: "Calc", icon: "calculate" },
 ];
 
