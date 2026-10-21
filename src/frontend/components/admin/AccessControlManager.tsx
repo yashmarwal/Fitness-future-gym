@@ -38,6 +38,21 @@ const REASON_PILL: Record<BlockReasonCategory, { label: string; className: strin
   not_checked_in: { label: "Not Checked In", className: "bg-surface-container-high text-tertiary border-surface-variant" },
 };
 
+// "other" covers a block with no reason text at all, or one that doesn't
+// match any of the three automatic categories (an admin's own free-typed
+// reason from the manual Block flow) — same fallback categorizeBlockReason
+// already uses, just given its own filterable bucket instead of silently
+// showing no pill.
+type ReasonFilter = "all" | BlockReasonCategory | "other";
+
+const REASON_FILTER_OPTIONS: { value: ReasonFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "fee_due", label: "Fee Due" },
+  { value: "never_billed", label: "Never Billed" },
+  { value: "not_checked_in", label: "Not Checked In" },
+  { value: "other", label: "Other" },
+];
+
 function BlockRow({ member, onBlocked }: { member: UnpaidActiveMember; onBlocked: () => void }) {
   const [expanded, setExpanded] = useState(false);
   const [reason, setReason] = useState(member.flagReason);
@@ -161,6 +176,20 @@ export default function AccessControlManager({
   blocked: AdminMember[];
 }) {
   const router = useRouter();
+  const [reasonFilter, setReasonFilter] = useState<ReasonFilter>("all");
+
+  const blockedCategories = blocked.map((m) => categorizeBlockReason(m.blockedReason));
+  const countFor = (value: ReasonFilter) =>
+    value === "all"
+      ? blocked.length
+      : blockedCategories.filter((c) => (value === "other" ? c === null : c === value)).length;
+  const filteredBlocked =
+    reasonFilter === "all"
+      ? blocked
+      : blocked.filter((m) => {
+          const category = categorizeBlockReason(m.blockedReason);
+          return reasonFilter === "other" ? category === null : category === reasonFilter;
+        });
 
   return (
     // grid lg:grid-cols-2 — matches this page's own loading.tsx skeleton,
@@ -207,13 +236,42 @@ export default function AccessControlManager({
         {blocked.length === 0 ? (
           <DashboardEmptyState icon="lock_open">No one&apos;s currently blocked.</DashboardEmptyState>
         ) : (
-          <div
-            className={`flex flex-col divide-y divide-white/10 bg-white/4 backdrop-blur-xl backdrop-saturate-150 ${GLASS_SHADOW} rounded-2xl overflow-hidden`}
-          >
-            {blocked.map((m) => (
-              <BlockedRow key={m.id} member={m} onUnblocked={() => router.refresh()} />
-            ))}
-          </div>
+          <>
+            {/* Filter by why — "Other" only shows up once there's actually
+                a block with no automatic category to put it in. */}
+            <div className="flex flex-wrap gap-2 mb-3">
+              {REASON_FILTER_OPTIONS.filter((opt) => opt.value === "all" || countFor(opt.value) > 0).map((opt) => {
+                const count = countFor(opt.value);
+                const active = reasonFilter === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setReasonFilter(opt.value)}
+                    className={`flex items-center gap-1.5 font-label text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-full border transition-colors ${
+                      active
+                        ? "bg-error-container/70 text-error border-error"
+                        : "bg-white/4 border-white/10 text-tertiary hover:border-error/40 hover:text-on-surface"
+                    }`}
+                  >
+                    {opt.label}
+                    <span className={active ? "text-error/80" : "text-outline"}>{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {filteredBlocked.length === 0 ? (
+              <DashboardEmptyState icon="search">No blocked members match this filter.</DashboardEmptyState>
+            ) : (
+              <div
+                className={`flex flex-col divide-y divide-white/10 bg-white/4 backdrop-blur-xl backdrop-saturate-150 ${GLASS_SHADOW} rounded-2xl overflow-hidden`}
+              >
+                {filteredBlocked.map((m) => (
+                  <BlockedRow key={m.id} member={m} onUnblocked={() => router.refresh()} />
+                ))}
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
