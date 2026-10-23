@@ -1,5 +1,5 @@
 import "server-only";
-import { sendWhatsAppTemplate } from "@/backend/services/whatsapp";
+import { sendWhatsAppTemplate, sendWhatsAppDocumentTemplate } from "@/backend/services/whatsapp";
 import { sendEmailTemplate } from "@/backend/services/email";
 import { generateMembershipCardPdf } from "@/backend/services/membershipCardPdf";
 
@@ -25,23 +25,44 @@ export async function deliverMembershipCard(member: {
 }): Promise<void> {
   if (!member.plan || member.feeAmount == null) return;
 
+  // Generated once, shared by WhatsApp and email — avoids rendering the same
+  // card PDF twice per delivery.
+  const cardPdf = await generateMembershipCardPdf({
+    fullName: member.fullName,
+    membershipNumber: member.membershipNumber,
+    plan: member.plan,
+    joinedAt: member.joinedAt,
+  }).catch(() => null);
+
   if (member.phone) {
-    await sendWhatsAppTemplate({
-      phone: member.phone,
-      template: "welcome_card",
-      bodyParams: [member.fullName, member.membershipNumber],
-      memberId: member.id,
-    }).catch(() => {});
+    // Try the real PDF first; only fall back to the old text-only ping if
+    // that fails (template not yet created/approved in Meta, or PDF
+    // generation itself failed) — so a member always gets *some* WhatsApp
+    // notification, never zero, and never both at once.
+    const sentPdf = cardPdf
+      ? await sendWhatsAppDocumentTemplate({
+          phone: member.phone,
+          template: "welcome_card_pdf",
+          pdfBytes: cardPdf,
+          pdfFilename: "Fitness-Future-Gym-Membership-Card.pdf",
+          bodyParams: [member.fullName, member.membershipNumber],
+          memberId: member.id,
+        })
+          .then(() => true)
+          .catch(() => false)
+      : false;
+
+    if (!sentPdf) {
+      await sendWhatsAppTemplate({
+        phone: member.phone,
+        template: "welcome_card",
+        bodyParams: [member.fullName, member.membershipNumber],
+        memberId: member.id,
+      }).catch(() => {});
+    }
   }
 
   if (member.email) {
-    const cardPdf = await generateMembershipCardPdf({
-      fullName: member.fullName,
-      membershipNumber: member.membershipNumber,
-      plan: member.plan,
-      joinedAt: member.joinedAt,
-    }).catch(() => null);
-
     await sendEmailTemplate({
       to: member.email,
       template: "welcome_card",

@@ -149,6 +149,7 @@ export async function convertTrialToMember(trialId: string, input: ConvertTrialI
           memberName: member.full_name,
           membershipNumber: member.membership_number,
           email: member.email,
+          phone: member.phone,
           paymentId: payment.id,
           paidAtIso: payment.paid_at,
           plan: member.plan ?? "Monthly",
