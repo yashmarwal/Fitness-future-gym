@@ -1,5 +1,12 @@
 import Link from "next/link";
+import Image from "next/image";
 import { CALORIE_METHOD_NOTE } from "@/frontend/lib/calorieBurn";
+
+// Drop-shadow repeated on every text/icon span below — same treatment
+// StatCard (Primitives.tsx) uses for its own image-backed tiles, so text
+// stays readable over the photo regardless of which part of it lands behind
+// a given word.
+const TEXT_SHADOW = "drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]";
 
 // "Calorie Meter" — a sleek, tappable pill (not a full card) shown on the
 // dashboard home and the Log Workout page, so "today's burn vs. taken" is
@@ -14,28 +21,46 @@ export default function CalorieBurnCard({ kcal, takenKcal }: { kcal: number; tak
   return (
     <Link
       href="/dashboard/calories"
-      className="flex items-center gap-1 bg-surface-container-low border border-surface-variant/50 rounded-full pl-3.5 pr-2 py-2 shadow-soft hover:border-primary-container/50 transition-colors mb-6"
+      className="relative flex items-center gap-1 h-14 overflow-hidden rounded-full pl-4 pr-2.5 shadow-soft bg-black mb-6"
     >
-      <span className="flex items-center gap-1.5 shrink-0">
-        <span className="material-symbols-outlined text-base leading-none text-primary-container">local_fire_department</span>
-        <span className="font-label text-xs font-bold text-on-surface tabular-nums">{kcal.toLocaleString("en-IN")}</span>
-        <span className="font-label text-[9px] uppercase tracking-wide text-tertiary">Burned</span>
+      <Image
+        src="/images/dashboard-stats/calorie-meter.png"
+        alt=""
+        fill
+        sizes="100vw"
+        priority
+        className="object-cover pointer-events-none"
+      />
+      {/* Scrim so the pill's text reads cleanly over whichever part of the
+          photo (bright food, dark background) sits behind it. */}
+      <div className="absolute inset-0 bg-black/45" aria-hidden="true" />
+
+      <span className="relative z-10 flex items-center gap-1.5 shrink-0">
+        <span className={`material-symbols-outlined text-base leading-none text-primary-container ${TEXT_SHADOW}`}>
+          local_fire_department
+        </span>
+        <span className={`font-label text-xs font-bold text-white tabular-nums ${TEXT_SHADOW}`}>{kcal.toLocaleString("en-IN")}</span>
+        <span className={`font-label text-[9px] uppercase tracking-wide text-white/80 ${TEXT_SHADOW}`}>Burned</span>
       </span>
 
       {takenKcal !== null && (
         <>
-          <span className="w-px h-3.5 bg-surface-variant shrink-0 mx-1.5" aria-hidden="true" />
-          <span className="flex items-center gap-1.5 shrink-0">
-            <span className="material-symbols-outlined text-base leading-none text-secondary">restaurant</span>
-            <span className="font-label text-xs font-bold text-on-surface tabular-nums">{takenKcal.toLocaleString("en-IN")}</span>
-            <span className="font-label text-[9px] uppercase tracking-wide text-tertiary">Taken</span>
+          <span className="relative z-10 w-px h-3.5 bg-white/30 shrink-0 mx-1.5" aria-hidden="true" />
+          <span className="relative z-10 flex items-center gap-1.5 shrink-0">
+            <span className={`material-symbols-outlined text-base leading-none text-secondary ${TEXT_SHADOW}`}>restaurant</span>
+            <span className={`font-label text-xs font-bold text-white tabular-nums ${TEXT_SHADOW}`}>
+              {takenKcal.toLocaleString("en-IN")}
+            </span>
+            <span className={`font-label text-[9px] uppercase tracking-wide text-white/80 ${TEXT_SHADOW}`}>Taken</span>
           </span>
         </>
       )}
 
-      <span className="flex-1 min-w-2" aria-hidden="true" />
+      <span className="relative z-10 flex-1 min-w-2" aria-hidden="true" />
 
-      <span className="flex items-center gap-0.5 shrink-0 font-label text-[9px] uppercase tracking-wider text-primary-container">
+      <span
+        className={`relative z-10 flex items-center gap-0.5 shrink-0 font-label text-[9px] uppercase tracking-wider text-white ${TEXT_SHADOW}`}
+      >
         Calorie Meter
         <span className="material-symbols-outlined text-sm leading-none">chevron_right</span>
       </span>
