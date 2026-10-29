@@ -2,6 +2,7 @@ import "server-only";
 import { getDb } from "@/backend/db/client";
 import type { DailySummary } from "@/backend/services/admin/dailySummary";
 import type { WeeklySummary } from "@/backend/services/admin/weeklySummary";
+import { SITE_URL } from "@/frontend/lib/siteConfig";
 
 // Mirrors the WhatsApp service's scope, plus OTP — a member with an email on
 // file gets the login/signup code by email too, alongside WhatsApp (not
@@ -86,9 +87,18 @@ function wrapEmail(opts: { preheader: string; bodyHtml: string }): string {
             </tr>
             <tr>
               <td style="padding:20px 28px;border-bottom:1px solid ${BRAND.border};">
-                <span style="font-family:Arial,Helvetica,sans-serif;font-size:20px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:${BRAND.ink};">
-                  Fitness Future <span style="color:${BRAND.accent};">Gym</span>
-                </span>
+                <table role="presentation" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td style="padding-right:10px;">
+                      <img src="${SITE_URL}/icon-192.png" width="32" height="32" alt="Fitness Future Gym" style="display:block;border-radius:4px;" />
+                    </td>
+                    <td style="vertical-align:middle;">
+                      <span style="font-family:Arial,Helvetica,sans-serif;font-size:20px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:${BRAND.ink};">
+                        Fitness Future <span style="color:${BRAND.accent};">Gym</span>
+                      </span>
+                    </td>
+                  </tr>
+                </table>
               </td>
             </tr>
             <tr>

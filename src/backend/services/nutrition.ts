@@ -29,7 +29,7 @@ export async function logFood(
   if (error) throw new Error(`Failed to log food: ${error.message}`);
 }
 
-const FOOD_LOG_RETENTION_DAYS = 30;
+const FOOD_LOG_RETENTION_DAYS = 7;
 
 export async function deleteOldFoodLogs(): Promise<{ deleted: number }> {
   const db = getDb();
@@ -78,7 +78,7 @@ export type FrequentFood = {
   timesLogged: number;
 };
 
-const FREQUENT_FOODS_LOOKBACK_DAYS = 30;
+const FREQUENT_FOODS_LOOKBACK_DAYS = 7; // can't look back further than this anyway — food_logs itself is purged after FOOD_LOG_RETENTION_DAYS
 
 // Powers the "Log Again" quick-add strip on the nutrition page — a one-tap
 // re-log of a member's most-used entries. Groups by the exact saved

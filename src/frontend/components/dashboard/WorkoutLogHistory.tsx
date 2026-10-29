@@ -6,6 +6,7 @@ import type { WorkoutLog } from "@/backend/services/workouts";
 import { getIstDateString, daysBetweenIstDates } from "@/frontend/lib/date";
 import { NumberStepper, WeightStepper } from "@/frontend/components/dashboard/WorkoutLogForm";
 import { fetchCardFile, shareOrDownloadCard } from "@/frontend/lib/shareCard";
+import { estimateSessionCalories } from "@/frontend/lib/calorieBurn";
 
 // Groups logs (already most-recent-first from listWorkoutLogs) by IST
 // calendar day — moved here from workouts/page.tsx along with the rest of
@@ -40,7 +41,7 @@ function dayLabel(dateKey: string, todayKey: string): string {
 // (see personalRecords.ts / muscleProgress.ts), never recomputed from
 // workout_logs on read, so a corrected set doesn't undo whatever PR/XP the
 // original (wrong) numbers already produced.
-function LogRow({ log }: { log: WorkoutLog }) {
+function LogRow({ log, kcal }: { log: WorkoutLog; kcal: number | null }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [exerciseName, setExerciseName] = useState(log.exerciseName);
@@ -135,10 +136,15 @@ function LogRow({ log }: { log: WorkoutLog }) {
       <p className="flex-1 min-w-0 font-label text-sm uppercase tracking-wide text-on-surface truncate">
         {log.exerciseName}
       </p>
-      <p className="font-display text-lg text-primary-container tabular-nums shrink-0">
-        {log.sets}×{log.reps}
-        {log.weightKg ? ` @ ${log.weightKg}kg` : ""}
-      </p>
+      <div className="flex flex-col items-end shrink-0">
+        <p className="font-display text-lg text-primary-container tabular-nums leading-none">
+          {log.sets}×{log.reps}
+          {log.weightKg ? ` @ ${log.weightKg}kg` : ""}
+        </p>
+        {kcal !== null && (
+          <p className="font-body text-[10px] text-outline mt-1">&asymp; {kcal} kcal</p>
+        )}
+      </div>
       <button
         type="button"
         onClick={() => setEditing(true)}
@@ -195,14 +201,19 @@ function DayDrawer({
   logs,
   todayKey,
   defaultOpen,
+  memberWeightKg,
 }: {
   dateKey: string;
   logs: WorkoutLog[];
   todayKey: string;
   defaultOpen: boolean;
+  memberWeightKg: number | null;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const isToday = dateKey === todayKey;
+  const { totalKcal: dayKcal, perEntryKcal } = memberWeightKg
+    ? estimateSessionCalories(logs, memberWeightKg)
+    : { totalKcal: null as number | null, perEntryKcal: [] as number[] };
 
   return (
     <div className="bg-surface-container-low shadow-soft rounded-2xl border border-surface-variant/40 overflow-hidden">
@@ -223,6 +234,7 @@ function DayDrawer({
             </span>
             <span className="font-label text-[9px] uppercase tracking-wider text-tertiary truncate">
               {logs.length} {logs.length === 1 ? "exercise" : "exercises"}
+              {dayKcal !== null ? ` · ${dayKcal.toLocaleString("en-IN")} kcal` : ""}
             </span>
           </span>
           <span
@@ -244,8 +256,8 @@ function DayDrawer({
       >
         <div className="min-h-0 overflow-hidden">
           <div className="flex flex-col divide-y divide-surface-variant/40 border-t border-surface-variant/40">
-            {logs.map((log) => (
-              <LogRow key={log.id} log={log} />
+            {logs.map((log, i) => (
+              <LogRow key={log.id} log={log} kcal={memberWeightKg ? perEntryKcal[i] : null} />
             ))}
           </div>
         </div>
@@ -262,7 +274,7 @@ const DAYS_SHOWN_COLLAPSED = 5;
 // day list itself is capped to 5 for the same reason — listWorkoutLogs now
 // fetches up to a month's worth of rows, which for an active lifter can be
 // 20+ day groups, not just a handful.
-export default function WorkoutLogHistory({ logs }: { logs: WorkoutLog[] }) {
+export default function WorkoutLogHistory({ logs, memberWeightKg }: { logs: WorkoutLog[]; memberWeightKg: number | null }) {
   const todayKey = getIstDateString();
   const groups = groupByDay(logs);
   const [showAll, setShowAll] = useState(false);
@@ -272,7 +284,14 @@ export default function WorkoutLogHistory({ logs }: { logs: WorkoutLog[] }) {
   return (
     <div className="flex flex-col gap-3">
       {visibleGroups.map((group, i) => (
-        <DayDrawer key={group.dateKey} dateKey={group.dateKey} logs={group.logs} todayKey={todayKey} defaultOpen={i === 0} />
+        <DayDrawer
+          key={group.dateKey}
+          dateKey={group.dateKey}
+          logs={group.logs}
+          todayKey={todayKey}
+          defaultOpen={i === 0}
+          memberWeightKg={memberWeightKg}
+        />
       ))}
       {hiddenCount > 0 && (
         <button

@@ -12,6 +12,8 @@ import { listTodaysFoodLogs } from "@/backend/services/nutrition";
 import { getFitnessProfile } from "@/backend/services/fitnessProfile";
 import { daysBetweenIstDates, daysUntil, getIstDateString, getIstHour, greetingForHour, isWithinMinutes } from "@/frontend/lib/date";
 import { buildMemberSnapshot } from "@/frontend/lib/memberSnapshot";
+import { estimateSessionCalories } from "@/frontend/lib/calorieBurn";
+import CalorieBurnCard from "@/frontend/components/dashboard/CalorieBurnCard";
 import { StatCard, Skeleton } from "@/frontend/components/dashboard/Primitives";
 import PersonalNoteArea from "@/frontend/components/dashboard/PersonalNoteArea";
 import AttendanceCheckInButton from "@/frontend/components/dashboard/AttendanceCheckInButton";
@@ -320,7 +322,7 @@ async function DashboardBelowFold({
       findTodaysWorkout(memberId),
       getMemberMuscleProgress(memberId),
       listPersonalRecords(memberId),
-      // 400 comfortably covers two weeks of even a heavy logger (logs are kept 30 days).
+      // 400 comfortably covers the full 7-day retention window (workouts.ts) even for a heavy logger.
       listWorkoutLogs(memberId, 400),
       listTodaysFoodLogs(memberId),
       getFitnessProfile(memberId),
@@ -354,11 +356,24 @@ async function DashboardBelowFold({
 
   const daysUntilDue = member?.feeDueDate ? daysUntil(member.feeDueDate) : null;
 
+  // Today's calorie burn needs a real body weight (fitness_profile) to be
+  // anything but a guess — no profile yet means no card at all, same as
+  // every other number on this dashboard that depends on it (GeneratePlanBar,
+  // the BMI tile), rather than showing a figure computed from a made-up
+  // default weight.
+  const todaysLogs = workoutLogs.filter((log) => getIstDateString(new Date(log.loggedAt)) === getIstDateString());
+  const todaysKcal = fitnessProfile ? estimateSessionCalories(todaysLogs, fitnessProfile.weightKg).totalKcal : null;
+  const takenKcal = todaysFood.reduce((sum, f) => sum + f.calories, 0);
+
   return (
     <>
       <GeneratePlanBar fitnessProfile={fitnessProfile} />
 
       {!fitnessProfile && <FitnessProfileNudge />}
+
+      {todaysKcal !== null && todaysLogs.length > 0 && (
+        <CalorieBurnCard kcal={todaysKcal} takenKcal={takenKcal} />
+      )}
 
       {todaysWorkout && (
         <TodayWorkoutBanner

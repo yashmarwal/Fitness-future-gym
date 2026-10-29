@@ -109,7 +109,7 @@ export async function checkAndRecordPr(
 //      that exercise still exist.
 //
 // The downgrade side is deliberately conservative: member_exercise_prs
-// exists precisely because workout_logs is purged after 30 days (see
+// exists precisely because workout_logs is purged after 7 days (see
 // listPersonalRecords above), so "no matching logs remain" is genuinely
 // ambiguous — it could mean there's truly nothing to back the record
 // anymore, or it could mean the real set that earned it just aged out of

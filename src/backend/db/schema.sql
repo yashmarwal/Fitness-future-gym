@@ -373,8 +373,8 @@ create index if not exists workout_logs_member_id_logged_at_idx
 
 -- Permanent XP totals per member per muscle group, powering the Muscle
 -- Progress dashboard feature. Deliberately NOT derived from workout_logs on
--- read (that table is purged after 30 days — see WORKOUT_LOG_RETENTION_DAYS
--- in workouts.ts), which would silently regress a member's rank every month
+-- read (that table is purged after 7 days — see WORKOUT_LOG_RETENTION_DAYS
+-- in workouts.ts), which would silently regress a member's rank every week
 -- as old logs age out. Instead this accumulates permanently, incremented
 -- once per logged set at insert time (see awardWorkoutXp in
 -- muscleProgress.ts) and never decremented or purged.
@@ -389,7 +389,7 @@ create table if not exists member_muscle_xp (
 
 -- Permanent per-exercise personal bests, powering the "New PR!" celebration
 -- and the Personal Records page. Same reasoning as member_muscle_xp above:
--- deliberately NOT derived from workout_logs on read (purged after 30 days),
+-- deliberately NOT derived from workout_logs on read (purged after 7 days),
 -- which would silently forget a real PR the moment its original log aged
 -- out. Updated once per logged set, only when that set actually beats the
 -- stored best (see checkAndRecordPr in personalRecords.ts) — never purged,

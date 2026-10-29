@@ -4,7 +4,7 @@ import { getIstDateString } from "@/frontend/lib/date";
 // A local "did I log food, and how much" glance strip — not the real
 // nutrition record (that's food_logs in the database, the authoritative,
 // cross-device source of truth already shown as "Today's Food Log" on the
-// nutrition page, with its own 30-day server retention). This is a
+// nutrition page, with its own 7-day server retention). This is a
 // lightweight, same-device-only companion stat, same "vanity/awareness"
 // reasoning as workoutTimer.ts's local tracker — purely for a quick "last
 // few days at a glance" strip, nothing here is ever the real total.

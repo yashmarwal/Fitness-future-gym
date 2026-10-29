@@ -95,7 +95,7 @@ export async function updateWorkoutLog(
   return { status: "ok" };
 }
 
-const WORKOUT_LOG_RETENTION_DAYS = 30;
+const WORKOUT_LOG_RETENTION_DAYS = 7;
 
 // Logs, not plans — a saved workout_plans split is a template the member
 // wants to keep indefinitely, not a dated record, so it's untouched here.

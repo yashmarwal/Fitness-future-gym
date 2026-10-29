@@ -3,9 +3,9 @@ import { getDb } from "@/backend/db/client";
 import { matchExerciseCategory, type ExerciseCategory } from "@/frontend/lib/exerciseLibrary";
 
 // Deliberately a small, permanent, incrementing total — NOT computed by
-// summing workout_logs on every read. workout_logs is purged after 30 days
+// summing workout_logs on every read. workout_logs is purged after 7 days
 // (see WORKOUT_LOG_RETENTION_DAYS in workouts.ts), so deriving XP from it
-// live would silently regress a member's rank every month as old sets age
+// live would silently regress a member's rank every week as old sets age
 // out of the log, which defeats the entire point of a progression system
 // that's supposed to feel earned and permanent. Instead each logged set
 // increments member_muscle_xp once, at insert time, and that total is never

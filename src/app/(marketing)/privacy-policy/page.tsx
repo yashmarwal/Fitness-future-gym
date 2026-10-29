@@ -134,8 +134,8 @@ export default function PrivacyPolicyPage() {
           <P>Granular activity logs are automatically deleted on a rolling basis:</P>
           <Ul>
             <li>Attendance check-in history — kept 30 days.</li>
-            <li>Workout logs — kept 30 days.</li>
-            <li>Food/nutrition logs — kept 30 days.</li>
+            <li>Workout logs — kept 7 days.</li>
+            <li>Food/nutrition logs — kept 7 days.</li>
             <li>In-app notifications — kept 7 days.</li>
             <li>Individual fee payment records — kept 18 months, after which they are archived (see below) and removed from the live system.</li>
           </Ul>

@@ -8,6 +8,7 @@ import type { PrCheckResult } from "@/backend/services/personalRecords";
 import RestTimerBar from "@/frontend/components/dashboard/RestTimerBar";
 import PrCelebration from "@/frontend/components/dashboard/PrCelebration";
 import ExerciseSearchField from "@/frontend/components/dashboard/ExerciseSearchField";
+import { estimateSetCalories } from "@/frontend/lib/calorieBurn";
 
 function firstNumber(text: string): number | null {
   const match = text.match(/\d+/);
@@ -38,9 +39,12 @@ function progressiveSuggestion(entry: LastEntry): { sets: number; reps: number; 
 export default function WorkoutLogForm({
   logs,
   todaysPlan,
+  memberWeightKg,
 }: {
   logs: WorkoutLog[];
   todaysPlan: TodaysWorkout | null;
+  /** Null when the member hasn't completed their fitness profile yet — no real weight to estimate from. */
+  memberWeightKg: number | null;
 }) {
   const router = useRouter();
   const [exerciseName, setExerciseName] = useState("");
@@ -115,6 +119,14 @@ export default function WorkoutLogForm({
   }
 
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const liveKcalEstimate = useMemo(() => {
+    if (!memberWeightKg) return null;
+    const setsNum = Math.trunc(Number(sets));
+    const repsNum = Math.trunc(Number(reps));
+    if (!(setsNum > 0) || !(repsNum > 0)) return null;
+    return estimateSetCalories({ sets: setsNum, reps: repsNum, memberWeightKg });
+  }, [sets, reps, memberWeightKg]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -271,6 +283,13 @@ export default function WorkoutLogForm({
           <NumberStepper label="Reps" value={reps} min={0} onChange={setReps} />
           <WeightStepper value={weightKg} onChange={setWeightKg} />
         </div>
+
+        {liveKcalEstimate !== null && (
+          <p className="flex items-center gap-1.5 font-body text-xs text-tertiary">
+            <span className="material-symbols-outlined text-sm leading-none text-primary-container">local_fire_department</span>
+            &asymp; {liveKcalEstimate} kcal for this set
+          </p>
+        )}
 
         {submitError && <p className="font-body text-xs text-error">{submitError}</p>}
 
