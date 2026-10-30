@@ -7,7 +7,7 @@ import { SITE_URL } from "@/frontend/lib/siteConfig";
 export const metadata: Metadata = {
   title: "About Us",
   description:
-    "Meet the coaches behind Fitness Future Gym in Nangloi, Delhi — raw strength training since 2016, hands-on 1:1 coaching, and a genuine powerlifting/bodybuilding floor culture.",
+    "Meet the coaches behind Fitness Future Gym in Nangloi, Delhi: raw strength training since 2016, 1:1 coaching and a real powerlifting/bodybuilding floor.",
   alternates: { canonical: `${SITE_URL}/about` },
 };
 

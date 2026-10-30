@@ -120,9 +120,9 @@ export default function MobileAbout() {
             EST. 2016 • RAO VIHAR
           </span>
         </div>
-        <h1 className="mobile-about-hero font-display-xl-mobile text-display-xl-mobile text-on-surface uppercase tracking-tight leading-none drop-shadow-sm">
+        <h2 className="mobile-about-hero font-display-xl-mobile text-display-xl-mobile text-on-surface uppercase tracking-tight leading-none drop-shadow-sm">
           8 YEARS OF RAW DISCIPLINE IN NANGLOI
-        </h1>
+        </h2>
         <div className="mobile-about-hero w-16 h-1 bg-primary-container mt-space-xs mb-space-md"></div>
         <p className="mobile-about-hero font-body-md text-body-md text-tertiary leading-snug">
           Fitness Future Gym was established with an unapologetic standard: zero vanity mirrors, zero hollow wellness buzzwords, and an iron floor forged for unadulterated physical grit.
