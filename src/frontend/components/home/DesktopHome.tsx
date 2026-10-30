@@ -524,7 +524,7 @@ export default function DesktopHome() {
                   </div>
                 </div>
                 <p className="font-body-md text-body-md text-tertiary leading-relaxed mb-space-md">
-                  Specializes in maximal compound loading, lumbar safety protocols, and competition deadlift/squat setup. Vaibhav has trained over 1,500+ lifters in Nangloi from raw beginners to 250kg+ pullers.
+                  Specializes in maximal compound loading, lumbar safety protocols, and competition deadlift/squat setup. Vaibhav has trained over 1,000+ lifters in Nangloi from raw beginners to 250kg+ pullers.
                 </p>
                 <span className="inline-flex items-center gap-space-2xs self-start bg-primary-container text-on-primary-container font-label-sm text-label-sm uppercase tracking-wide px-space-sm py-space-2xs rounded-full font-bold mb-space-md">
                   <span className="material-symbols-outlined text-label-lg leading-none">military_tech</span>

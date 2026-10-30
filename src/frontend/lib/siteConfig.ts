@@ -4,7 +4,7 @@
 // Every value here is a real, verified business fact — never a placeholder
 // or an invented one (see the SEO/GEO audit this was built from).
 
-export const SITE_URL = "https://fitnessfuturegym.in";
+export const SITE_URL = "https://www.fitnessfuturegym.in";
 
 export const BUSINESS_NAME = "Fitness Future Gym";
 

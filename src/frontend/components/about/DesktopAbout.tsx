@@ -400,7 +400,7 @@ export default function DesktopAbout() {
                 </div>
               </div>
               <p className="font-body-md text-body-md text-tertiary leading-relaxed">
-                8+ years strength &amp; biomechanics specialist. Maximal compound loading, lumbar safety protocols, and competition deadlift/squat setup — trained over 1,500+ lifters from raw beginners to 250kg+ pullers.
+                8+ years strength &amp; biomechanics specialist. Maximal compound loading, lumbar safety protocols, and competition deadlift/squat setup — trained over 1,000+ lifters from raw beginners to 250kg+ pullers.
               </p>
               <span className="inline-flex items-center gap-space-2xs self-start bg-primary-container text-on-primary-container font-label-sm text-label-sm uppercase tracking-wide px-space-sm py-space-2xs rounded-full font-bold mt-space-sm">
                 <span className="material-symbols-outlined text-label-lg leading-none">military_tech</span>
