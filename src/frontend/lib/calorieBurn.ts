@@ -19,21 +19,30 @@
 //     building code (MET 6.0); above that is the Compendium's general
 //     "multiple exercises, 8-15 reps, moderate effort" code (MET 3.5).
 //
-// Duration is the genuinely estimated input, since a logged set records
-// sets/reps/weight, not a stopwatch — BUT every logged set does carry a real
-// logged_at timestamp, which is a far better duration signal than guessing,
-// and is what estimateSessionCalories (below) actually uses for anything
-// with a sibling entry to compare against: the real gap since the previous
-// set that day, capped at SESSION_GAP_CAP_SECONDS so a genuine break (or two
-// sets logged hours apart) doesn't get counted as continuous effort. That
-// real gap naturally includes the time between exercises — walking to the
-// next station, loading plates, waiting for equipment — which a model built
-// only from reps and rest-between-sets has no way to know about, and which
-// is exactly what was making early totals read implausibly low. The one
-// place with no sibling entry to measure from — a live preview of the set
-// currently being typed into the log form, before it's submitted — falls
-// back to a modeled estimate: ~3 seconds/rep (within the 0.5-8s range a 2015
-// Schoenfeld et al. meta-analysis found produced similar hypertrophy
+// Duration, for a full session (estimateSessionCalories), is the real
+// elapsed time from the first logged set that day to the last — NOT the sum
+// of individually-timed gaps between sets. An earlier version of this file
+// did exactly that (treated the raw gap since the previous set as active
+// training time, capped at 20 minutes), which has a real flaw: a member
+// doesn't spend every second between sets lifting — they might take a call,
+// chat, or scroll their phone, and that version counted all of it as burn
+// time. The fix isn't to go back to timing each set in isolation either
+// (sets*reps*tempo+rest alone is what undercounted the session in the first
+// place, by ignoring time between exercises entirely) — it's to do what
+// every real methodology for this actually does (confirmed against how
+// ChatGPT itself describes computing it, which matches ACSM/Compendium
+// guidance): take ONE real duration for the whole session, and apply ONE
+// blended average MET across it. Published resistance-training MET values
+// already assume a realistic mix of lifting and resting within that
+// classification — they're session-average figures, not "continuous
+// lifting only" figures — so layering a separately-measured rest estimate
+// on top of them double-counts rest instead of fixing anything.
+//
+// The one place with no second timestamp to measure a real span from — a
+// live preview of the set currently being typed into the log form, before
+// it's submitted, or a session with only one logged entry — falls back to a
+// modeled single-set estimate: ~3 seconds/rep (within the 0.5-8s range a
+// 2015 Schoenfeld et al. meta-analysis found produced similar hypertrophy
 // outcomes) plus rest between sets from NSCA's published rest-interval
 // guidance for that effort tier (strength/power: 2-5 min; hypertrophy/
 // moderate: 30-90s) — see modeledEntrySeconds.
@@ -45,7 +54,7 @@
 // calculators never ask "how much weight" either. Heavier loads still show
 // up indirectly, through lower reps pushing the set into the vigorous tier.
 export const CALORIE_METHOD_NOTE =
-  "Estimated from your logged sets, reps, body weight, and the real time between sets, using the MET energy-expenditure method (Compendium of Physical Activities) — the same standard behind most fitness trackers' calorie numbers. Not a wearable-measured figure.";
+  "Estimated from your logged sets, reps, body weight, and the real span of today's session, using the MET energy-expenditure method (Compendium of Physical Activities) — the same standard behind most fitness trackers' calorie numbers. Not a wearable-measured figure.";
 
 const SECONDS_PER_REP = 3;
 const HEAVY_REP_THRESHOLD = 6; // reps at/below this = "strength" effort tier
@@ -56,12 +65,11 @@ const MET_STANDARD = 3.5; // Compendium: resistance training, multiple exercises
 const REST_SECONDS_HEAVY = 180; // NSCA strength/power rest guidance: 2-5 min
 const REST_SECONDS_STANDARD = 60; // NSCA hypertrophy rest guidance: 30-90s
 
-// Caps how much of a gap between two logged sets counts as active session
-// time — long enough to cover a real transition between exercises (loading
-// plates, walking to the next station, waiting for equipment), short enough
-// that a genuine break (or two sets logged hours apart on the same day)
-// doesn't get billed as continuous training.
-const SESSION_GAP_CAP_SECONDS = 20 * 60;
+// Upper bound on a single session's real span — two sets logged hours apart
+// on the same calendar day are almost certainly two separate sessions, not
+// one continuous workout, so the span between them shouldn't be billed as
+// one long session.
+const SESSION_SPAN_CAP_SECONDS = 3 * 60 * 60;
 
 export type LoggedSetInput = { sets: number; reps: number };
 export type LoggedSessionEntry = LoggedSetInput & { loggedAt: string };
@@ -79,8 +87,8 @@ function modeledEntrySeconds(entry: LoggedSetInput): number {
 
 /**
  * Calories for ONE set being filled into the log form, before it's
- * submitted — no sibling entries exist yet to measure a real gap from, so
- * this is the modeled-only estimate. Returns 0 for invalid/empty input.
+ * submitted — no session to measure a real span from yet, so this is the
+ * modeled-only estimate. Returns 0 for invalid/empty input.
  */
 export function estimateSetCalories(input: LoggedSetInput & { memberWeightKg: number }): number {
   const { memberWeightKg } = input;
@@ -89,37 +97,52 @@ export function estimateSetCalories(input: LoggedSetInput & { memberWeightKg: nu
 }
 
 /**
- * Calories for a full session (e.g. "today"'s logged sets), using each
- * entry's real time since the previous entry when that's longer than its
- * own modeled set+rest time — see the file header for why. Order of the
- * returned perEntryKcal matches the order entries were passed in, not
- * chronological order.
+ * Calories for a full session (e.g. "today"'s logged sets): one real
+ * duration (first logged set to last), one blended average MET (weighted by
+ * each entry's modeled effort, so a session with more heavy/low-rep sets
+ * skews toward the vigorous end). Per-entry figures are that session total
+ * split proportionally by the same weighting — a breakdown of the real
+ * total, not an independent measurement of each set. Order of the returned
+ * perEntryKcal matches the order entries were passed in, not chronological
+ * order. Falls back to estimateSetCalories' modeled estimate when there's
+ * only one valid entry (no second timestamp to measure a span from).
  */
 export function estimateSessionCalories(
   entries: LoggedSessionEntry[],
   memberWeightKg: number
 ): { totalKcal: number; perEntryKcal: number[] } {
+  const perEntryKcal = new Array(entries.length).fill(0);
   if (!(memberWeightKg > 0) || entries.length === 0) {
-    return { totalKcal: 0, perEntryKcal: entries.map(() => 0) };
+    return { totalKcal: 0, perEntryKcal };
   }
 
-  const chronological = entries
-    .map((entry, index) => ({ entry, index }))
-    .sort((a, b) => new Date(a.entry.loggedAt).getTime() - new Date(b.entry.loggedAt).getTime());
+  const valid = entries
+    .map((entry, index) => ({ entry, index, weight: modeledEntrySeconds(entry) }))
+    .filter(({ entry }) => entry.sets > 0 && entry.reps > 0);
+  const totalWeight = valid.reduce((sum, v) => sum + v.weight, 0);
+  if (valid.length === 0 || totalWeight <= 0) {
+    return { totalKcal: 0, perEntryKcal };
+  }
 
-  const perEntryKcal = new Array(entries.length).fill(0);
-  let totalKcal = 0;
-  let prevTimeMs: number | null = null;
+  if (valid.length === 1) {
+    const only = valid[0];
+    const kcal = estimateSetCalories({ ...only.entry, memberWeightKg });
+    perEntryKcal[only.index] = kcal;
+    return { totalKcal: kcal, perEntryKcal };
+  }
 
-  for (const { entry, index } of chronological) {
-    if (!(entry.sets > 0) || !(entry.reps > 0)) continue;
-    const timeMs = new Date(entry.loggedAt).getTime();
-    const gapSeconds = prevTimeMs != null ? Math.min(SESSION_GAP_CAP_SECONDS, Math.max(0, (timeMs - prevTimeMs) / 1000)) : 0;
-    const effectiveSeconds = Math.max(modeledEntrySeconds(entry), gapSeconds);
-    const kcal = metFor(entry) * memberWeightKg * (effectiveSeconds / 3600);
-    perEntryKcal[index] = Math.round(kcal);
-    totalKcal += kcal;
-    prevTimeMs = timeMs;
+  const avgMet = valid.reduce((sum, v) => sum + metFor(v.entry) * v.weight, 0) / totalWeight;
+
+  const times = valid.map((v) => new Date(v.entry.loggedAt).getTime());
+  const spanSeconds = (Math.max(...times) - Math.min(...times)) / 1000;
+  // Floor at the modeled total so a batch-logged session (everything entered
+  // within seconds of each other, after the fact) doesn't collapse toward zero.
+  const sessionSeconds = Math.min(SESSION_SPAN_CAP_SECONDS, Math.max(totalWeight, spanSeconds));
+
+  const totalKcal = avgMet * memberWeightKg * (sessionSeconds / 3600);
+
+  for (const v of valid) {
+    perEntryKcal[v.index] = Math.round(totalKcal * (v.weight / totalWeight));
   }
 
   return { totalKcal: Math.round(totalKcal), perEntryKcal };

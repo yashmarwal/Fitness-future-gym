@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   matchExerciseCategory,
   searchExercises,
@@ -26,20 +27,18 @@ const CATEGORY_ICON: Record<ExerciseCategory, string> = {
 const MAX_SUGGESTIONS = 6;
 const MAX_RECENT = 5;
 
-// Panel geometry, used to decide where it can open.
-const PANEL_HEADER_PX = 34;
-const LIST_MAX_PX = 288;
-const COMFORT_PX = 220; // below this much room the panel flips upward
-const PANEL_MAX_WIDTH_PX = 360;
-const NARROW_INPUT_PX = 280; // inputs narrower than this get a wider panel
-const EDGE_GUTTER_PX = 8;
-// DashboardTabBar is a fixed bottom bar below the lg breakpoint; the panel must
-// stop above it rather than slide underneath.
-const TAB_BAR_PX = 72;
-const TAB_BAR_BREAKPOINT_PX = 1024;
+// Panel geometry.
+const LIST_MAX_PX = 280;
+const GAP_PX = 6; // space between the input and the panel
+const MARGIN_PX = 8; // keep clear of the screen edge
+const FLIP_THRESHOLD_PX = 150; // open upward instead when less room than this is left below
 
-type Layout = { up: boolean; maxHeight: number; width: number | null; shift: number };
-const DEFAULT_LAYOUT: Layout = { up: false, maxHeight: LIST_MAX_PX, width: null, shift: 0 };
+// Only one of top/bottom is ever set (the other null) — "up" anchors the
+// panel's bottom edge above the input via `bottom`, so it grows upward
+// naturally with no transform needed (a transform here would fight the
+// suggest-in-up entrance animation, which also animates transform).
+type Layout = { top: number | null; bottom: number | null; left: number; width: number; maxHeight: number; up: boolean };
+const DEFAULT_LAYOUT: Layout = { top: 0, bottom: null, left: 0, width: 0, maxHeight: LIST_MAX_PX, up: false };
 
 function normalizeName(name: string): string {
   return name.trim().toLowerCase();
@@ -88,9 +87,9 @@ type Row =
 // no history, a few starter picks; while typing it shows fuzzy library matches
 // with the typed part highlighted, the muscle group, why an alias matched, and
 // what they last lifted. Keyboard-drivable (↑ ↓ Enter Esc), exposed as an ARIA
-// combobox, and built for phones: the panel opens upward when the on-screen
-// keyboard or the bottom tab bar leaves no room below, and never runs off the
-// side of the screen. `compact` is the smaller variant used inside the planner.
+// combobox. The suggestion panel is portaled to document.body (see measure/
+// render below) and opens upward instead of down when the keyboard leaves too
+// little room below. `compact` is the smaller variant used inside the planner.
 export default function ExerciseSearchField({
   value,
   onChange,
@@ -124,7 +123,6 @@ export default function ExerciseSearchField({
   const inputId = `${uid}-input`;
   const listId = `${uid}-list`;
   const boxRef = useRef<HTMLDivElement>(null);
-  const settlePollRef = useRef<number | null>(null);
 
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<{ key: string; index: number }>({ key: "", index: -1 });
@@ -188,92 +186,47 @@ export default function ExerciseSearchField({
     [showXpHint, query]
   );
 
-  // Works out where the panel fits. Uses the *visual* viewport, which shrinks
-  // when the phone keyboard is up (window.innerHeight often doesn't), and keeps
-  // clear of the fixed bottom tab bar. Deliberately not re-run per keystroke, so
-  // the panel doesn't flip up and down while someone is typing.
+  // Works out where the panel opens: below the input by default, flipped
+  // above it only when there's clearly more room up there than down. The
+  // panel itself is portaled straight to document.body (see the render
+  // below), so it's positioned in real screen coordinates and can never get
+  // clipped by a card's overflow-hidden the way an absolutely-positioned
+  // child of that card would be.
   const measure = useCallback(() => {
     const box = boxRef.current;
     if (!box) return;
     const rect = box.getBoundingClientRect();
-    const vv = window.visualViewport;
-    const viewTop = vv ? vv.offsetTop : 0;
-    const viewH = vv ? vv.height : window.innerHeight;
-    const viewW = vv ? vv.width : window.innerWidth;
-    const bottomInset = window.innerWidth < TAB_BAR_BREAKPOINT_PX ? TAB_BAR_PX : EDGE_GUTTER_PX;
+    const viewH = window.visualViewport?.height ?? window.innerHeight;
 
-    const below = viewTop + viewH - rect.bottom - bottomInset;
-    const above = rect.top - viewTop - EDGE_GUTTER_PX;
-    const up = below < COMFORT_PX && above > below;
-    const room = (up ? above : below) - PANEL_HEADER_PX - EDGE_GUTTER_PX;
-    // Clamped to a MAXIMUM of LIST_MAX_PX only — never forced up to some
-    // minimum regardless of real room, which used to make the panel taller
-    // than the space actually available (worst on a phone with the keyboard
-    // up, where "above" can be well under 100px), pushing its top off the
-    // visible viewport entirely rather than just showing fewer rows.
-    const maxHeight = Math.max(0, Math.min(LIST_MAX_PX, Math.floor(room)));
+    const below = viewH - rect.bottom - MARGIN_PX;
+    const above = rect.top - MARGIN_PX;
+    const up = below < FLIP_THRESHOLD_PX && above > below;
+    const maxHeight = Math.max(0, Math.min(LIST_MAX_PX, Math.floor((up ? above : below) - GAP_PX)));
 
-    // A narrow input (the planner's name column) gets a wider panel so names
-    // fit, but never past the screen edges. Normal-width inputs keep their own width.
-    const wanted =
-      rect.width >= NARROW_INPUT_PX ? rect.width : Math.min(PANEL_MAX_WIDTH_PX, viewW - EDGE_GUTTER_PX * 2);
-    let width: number | null = null;
-    let shift = 0;
-    if (wanted > rect.width + 1) {
-      width = Math.floor(wanted);
-      shift = Math.min(0, viewW - EDGE_GUTTER_PX - (rect.left + width));
-      shift = Math.max(shift, EDGE_GUTTER_PX - rect.left);
-    }
-
-    setLayout((prev) =>
-      prev.up === up && prev.maxHeight === maxHeight && prev.width === width && prev.shift === shift
-        ? prev
-        : { up, maxHeight, width, shift }
-    );
+    setLayout({
+      top: up ? null : rect.bottom + GAP_PX,
+      bottom: up ? viewH - rect.top + GAP_PX : null,
+      left: rect.left,
+      width: rect.width,
+      maxHeight,
+      up,
+    });
   }, []);
 
-  // The keyboard slides up after focus, and the page can scroll while the list
-  // is open — re-measure on both.
+  // Re-measure whenever the panel opens, and keep it following the input if
+  // the page scrolls or the on-screen keyboard changes the viewport height.
   useEffect(() => {
     if (!open) return;
-    const vv = window.visualViewport;
-    if (!vv) return;
-    vv.addEventListener("resize", measure);
-    vv.addEventListener("scroll", measure);
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    window.visualViewport?.addEventListener("resize", measure);
     return () => {
-      vv.removeEventListener("resize", measure);
-      vv.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
+      window.visualViewport?.removeEventListener("resize", measure);
     };
   }, [open, measure]);
-
-  function stopSettlePoll() {
-    if (settlePollRef.current != null) cancelAnimationFrame(settlePollRef.current);
-    settlePollRef.current = null;
-  }
-
-  // Keeps calling measure() on every animation frame for ~1s after focus,
-  // instead of guessing one fixed delay. Neither how long a given phone's
-  // keyboard takes to finish animating in, nor whether the browser does its
-  // own extra scroll-the-focused-input-into-view on top of the explicit
-  // scrollIntoView below, is something JS can predict — polling for a
-  // bounded stretch catches whatever frame things actually settle on,
-  // instead of measuring once at a guessed moment and getting a stale
-  // mid-animation rect if that guess was wrong (which is what let the
-  // panel still render cramped/clipped on at least one real device).
-  function startSettlePoll() {
-    stopSettlePoll();
-    const deadline = performance.now() + 1000;
-    const tick = (t: number) => {
-      measure();
-      settlePollRef.current = t < deadline ? requestAnimationFrame(tick) : null;
-    };
-    settlePollRef.current = requestAnimationFrame(tick);
-  }
-
-  // Stops the poll above if the field unmounts (navigating away right after
-  // tapping in) or blurs before the 1s window is up — otherwise it'd keep
-  // calling measure()'s setLayout on a field that's no longer there.
-  useEffect(() => stopSettlePoll, []);
 
   function choose(row: Row) {
     setOpen(false);
@@ -290,7 +243,6 @@ export default function ExerciseSearchField({
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       if (!showing) {
-        measure();
         setOpen(true);
         return;
       }
@@ -332,18 +284,13 @@ export default function ExerciseSearchField({
           }}
           onFocus={() => {
             setOpen(true);
-            measure();
             // Scrolls the field toward the TOP of the viewport instead of
             // leaving it wherever it happened to be on the page — on a long
             // form, that's often near the bottom, where the keyboard leaves
-            // almost no real room either direction for the panel to open
-            // into (the exact "only fits one row, cramped against the
-            // input's own edges" complaint).
+            // almost no real room either direction for the panel to open into.
             boxRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
-            startSettlePoll();
           }}
           onBlur={() => {
-            stopSettlePoll();
             setOpen(false);
             onBlur?.();
           }}
@@ -372,7 +319,6 @@ export default function ExerciseSearchField({
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               onChange("");
-              measure();
               setOpen(true);
             }}
             className={`absolute right-0 top-0 h-full flex items-center justify-center text-tertiary hover:text-primary-container transition-colors touch-manipulation ${
@@ -383,92 +329,99 @@ export default function ExerciseSearchField({
           </button>
         )}
 
-        {showing && (
-          <div
-            className={`${layout.up ? "animate-suggest-in-up bottom-full mb-1.5" : "animate-suggest-in top-full mt-1.5"} absolute z-30 bg-surface-container-low border border-primary-container shadow-soft rounded-xl overflow-hidden`}
-            style={layout.width != null ? { width: layout.width, left: layout.shift } : { left: 0, right: 0 }}
-          >
-            <div className="flex items-center justify-between gap-3 px-3 py-2 border-b border-surface-variant/60 bg-surface-container-lowest">
-              <span className="flex items-center gap-1.5 font-label text-[9px] uppercase tracking-widest text-primary-container">
-                <span className="material-symbols-outlined text-sm leading-none">{headerIcon}</span>
-                {headerLabel}
-              </span>
-              <span className="hidden sm:inline font-label text-[9px] uppercase tracking-wider text-outline">
-                ↑ ↓ move · Enter pick · Esc close
-              </span>
-            </div>
-
-            <ul
-              id={listId}
-              role="listbox"
-              aria-label="Exercise suggestions"
-              // overscroll-contain: scrolling to the end of the list must not
-              // start scrolling the page behind it.
-              className="overflow-y-auto overscroll-contain"
-              style={{ maxHeight: layout.maxHeight }}
+        {showing &&
+          createPortal(
+            <div
+              className={`${layout.up ? "animate-suggest-in-up" : "animate-suggest-in"} fixed z-9999 bg-surface-container-low border border-primary-container shadow-soft rounded-xl overflow-hidden`}
+              style={{
+                top: layout.top ?? undefined,
+                bottom: layout.bottom ?? undefined,
+                left: layout.left,
+                width: layout.width,
+              }}
             >
-              {rows.map((row, i) => {
-                const isActive = i === activeIndex;
-                const name = row.kind === "match" ? row.suggestion.name : row.entry.exerciseName;
-                const rowCategory = row.kind === "match" ? row.suggestion.category : row.category;
-                const last = row.kind === "match" ? row.last : row.entry;
-                return (
-                  <li
-                    key={row.key}
-                    id={optionId(i)}
-                    role="option"
-                    aria-selected={isActive}
-                    // mousedown would blur the input and close the list before
-                    // the click lands, so it's swallowed here.
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => choose(row)}
-                    onMouseEnter={() => setActive({ key: listKey, index: i })}
-                    className={`relative flex items-center gap-3 px-3 py-2.5 min-h-14 cursor-pointer touch-manipulation border-b border-surface-variant/30 last:border-b-0 transition-colors active:bg-surface-container-highest ${
-                      isActive ? "bg-surface-container-highest" : "hover:bg-surface-container"
-                    }`}
-                  >
-                    {/* Molten accent rule on the active row. */}
-                    <span
-                      aria-hidden="true"
-                      className={`absolute left-0 top-0 h-full w-0.5 bg-primary-container transition-opacity ${isActive ? "opacity-100" : "opacity-0"}`}
-                    />
-                    <span className="w-9 h-9 rounded-lg shrink-0 flex items-center justify-center bg-surface-container-high text-primary-container">
-                      <span className="material-symbols-outlined text-lg leading-none">
-                        {rowCategory ? CATEGORY_ICON[rowCategory] : "fitness_center"}
-                      </span>
-                    </span>
+              <div className="flex items-center justify-between gap-3 px-3 py-2 border-b border-surface-variant/60 bg-surface-container-lowest">
+                <span className="flex items-center gap-1.5 font-label text-[9px] uppercase tracking-widest text-primary-container">
+                  <span className="material-symbols-outlined text-sm leading-none">{headerIcon}</span>
+                  {headerLabel}
+                </span>
+                <span className="hidden sm:inline font-label text-[9px] uppercase tracking-wider text-outline">
+                  ↑ ↓ move · Enter pick · Esc close
+                </span>
+              </div>
 
-                    <span className="flex-1 min-w-0">
-                      <span className="block truncate font-body text-sm text-on-surface">
-                        {row.kind === "match" ? <Highlight text={name} query={query} /> : name}
-                      </span>
-                      <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 font-label text-[9px] uppercase tracking-wider text-outline">
-                        {rowCategory && <span>{rowCategory}</span>}
-                        {row.kind === "match" && row.suggestion.matchedAlias && (
-                          <span className="normal-case tracking-normal text-tertiary">
-                            &middot; matches &ldquo;<Highlight text={row.suggestion.matchedAlias} query={query} />&rdquo;
-                          </span>
-                        )}
-                        {last && (
-                          <span className="text-tertiary">
-                            &middot; {row.kind === "recent" ? "Last" : "Last time"} {describeSet(last)}
-                          </span>
-                        )}
-                      </span>
-                    </span>
-
-                    <span
-                      aria-hidden="true"
-                      className={`material-symbols-outlined shrink-0 text-base leading-none transition-colors ${isActive ? "text-primary-container" : "text-outline"}`}
+              <ul
+                id={listId}
+                role="listbox"
+                aria-label="Exercise suggestions"
+                // overscroll-contain: scrolling to the end of the list must not
+                // start scrolling the page behind it.
+                className="overflow-y-auto overscroll-contain"
+                style={{ maxHeight: layout.maxHeight }}
+              >
+                {rows.map((row, i) => {
+                  const isActive = i === activeIndex;
+                  const name = row.kind === "match" ? row.suggestion.name : row.entry.exerciseName;
+                  const rowCategory = row.kind === "match" ? row.suggestion.category : row.category;
+                  const last = row.kind === "match" ? row.last : row.entry;
+                  return (
+                    <li
+                      key={row.key}
+                      id={optionId(i)}
+                      role="option"
+                      aria-selected={isActive}
+                      // mousedown would blur the input and close the list before
+                      // the click lands, so it's swallowed here.
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => choose(row)}
+                      onMouseEnter={() => setActive({ key: listKey, index: i })}
+                      className={`relative flex items-center gap-3 px-3 py-2.5 min-h-14 cursor-pointer touch-manipulation border-b border-surface-variant/30 last:border-b-0 transition-colors active:bg-surface-container-highest ${
+                        isActive ? "bg-surface-container-highest" : "hover:bg-surface-container"
+                      }`}
                     >
-                      arrow_forward
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
+                      {/* Molten accent rule on the active row. */}
+                      <span
+                        aria-hidden="true"
+                        className={`absolute left-0 top-0 h-full w-0.5 bg-primary-container transition-opacity ${isActive ? "opacity-100" : "opacity-0"}`}
+                      />
+                      <span className="w-9 h-9 rounded-lg shrink-0 flex items-center justify-center bg-surface-container-high text-primary-container">
+                        <span className="material-symbols-outlined text-lg leading-none">
+                          {rowCategory ? CATEGORY_ICON[rowCategory] : "fitness_center"}
+                        </span>
+                      </span>
+
+                      <span className="flex-1 min-w-0">
+                        <span className="block truncate font-body text-sm text-on-surface">
+                          {row.kind === "match" ? <Highlight text={name} query={query} /> : name}
+                        </span>
+                        <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 font-label text-[9px] uppercase tracking-wider text-outline">
+                          {rowCategory && <span>{rowCategory}</span>}
+                          {row.kind === "match" && row.suggestion.matchedAlias && (
+                            <span className="normal-case tracking-normal text-tertiary">
+                              &middot; matches &ldquo;<Highlight text={row.suggestion.matchedAlias} query={query} />&rdquo;
+                            </span>
+                          )}
+                          {last && (
+                            <span className="text-tertiary">
+                              &middot; {row.kind === "recent" ? "Last" : "Last time"} {describeSet(last)}
+                            </span>
+                          )}
+                        </span>
+                      </span>
+
+                      <span
+                        aria-hidden="true"
+                        className={`material-symbols-outlined shrink-0 text-base leading-none transition-colors ${isActive ? "text-primary-container" : "text-outline"}`}
+                      >
+                        arrow_forward
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>,
+            document.body
+          )}
       </div>
 
       {showXpHint && query.length >= 3 && (
