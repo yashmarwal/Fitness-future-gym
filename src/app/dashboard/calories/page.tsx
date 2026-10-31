@@ -44,8 +44,12 @@ export default async function CaloriesPage() {
 
   const macro = fitnessProfile ? calculateBmiMacro(fitnessProfile) : null;
   const goalKcal = macro?.targetCalories ?? null;
-  const leftKcal = goalKcal != null ? goalKcal - consumedKcal : null;
-  const goalPct = goalKcal ? Math.min(100, Math.round((consumedKcal / goalKcal) * 100)) : 0;
+  // Net balance, not just a food budget: a workout earns back eating room,
+  // same as the "eat back your exercise calories" model most calorie
+  // trackers use — Left = (Goal + Burned) - Consumed.
+  const adjustedGoalKcal = goalKcal != null ? goalKcal + burnedKcal : null;
+  const leftKcal = adjustedGoalKcal != null ? adjustedGoalKcal - consumedKcal : null;
+  const goalPct = adjustedGoalKcal ? Math.min(100, Math.round((consumedKcal / adjustedGoalKcal) * 100)) : 0;
   const ringOffset = RING_C * (1 - goalPct / 100);
 
   const totalProtein = todaysFood.reduce((sum, f) => sum + (f.proteinG ?? 0), 0);
@@ -100,7 +104,7 @@ export default async function CaloriesPage() {
                     {Math.abs(leftKcal).toLocaleString("en-IN")}
                   </p>
                   <p className="font-label text-[9px] uppercase tracking-wider text-tertiary mt-1">
-                    {leftKcal >= 0 ? "Calories Left" : "Over Goal"}
+                    {leftKcal >= 0 ? "Left To Eat" : "Over Budget"}
                   </p>
                 </>
               ) : (
@@ -120,15 +124,20 @@ export default async function CaloriesPage() {
         </div>
 
         {goalKcal != null ? (
-          <div className="flex items-center gap-3 mt-5 bg-surface-container rounded-full pl-4 pr-1.5 py-1.5">
-            <span className="font-label text-[10px] uppercase tracking-wider text-tertiary whitespace-nowrap">
-              Goal: {goalKcal.toLocaleString("en-IN")} kcal
-            </span>
-            <div className="flex-1 h-2 bg-surface-container-high rounded-full overflow-hidden">
-              <div className="h-full bg-primary-container rounded-full" style={{ width: `${goalPct}%` }} />
+          <>
+            <div className="flex items-center gap-3 mt-5 bg-surface-container rounded-full pl-4 pr-1.5 py-1.5">
+              <span className="font-label text-[10px] uppercase tracking-wider text-tertiary whitespace-nowrap">
+                Goal: {goalKcal.toLocaleString("en-IN")} kcal
+              </span>
+              <div className="flex-1 h-2 bg-surface-container-high rounded-full overflow-hidden">
+                <div className="h-full bg-primary-container rounded-full" style={{ width: `${goalPct}%` }} />
+              </div>
+              <span className="font-label text-[10px] font-bold text-primary-container pr-2 whitespace-nowrap">{goalPct}%</span>
             </div>
-            <span className="font-label text-[10px] font-bold text-primary-container pr-2 whitespace-nowrap">{goalPct}%</span>
-          </div>
+            {burnedKcal > 0 && (
+              <p className="font-body text-[11px] text-tertiary mt-2">+{burnedKcal.toLocaleString("en-IN")} kcal earned from training</p>
+            )}
+          </>
         ) : (
           <p className="font-body text-xs text-tertiary mt-4">
             No daily calorie goal set yet —{" "}
