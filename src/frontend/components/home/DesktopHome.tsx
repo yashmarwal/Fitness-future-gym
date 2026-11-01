@@ -289,7 +289,7 @@ export default function DesktopHome() {
 
             {/* Right Metric Highlight Cards */}
             <div ref={heroCardRef} className="lg:col-span-4 flex flex-col gap-space-md mt-space-xl lg:mt-0">
-              <div className="bg-surface-container-low p-space-lg rounded-2xl shadow-soft relative border border-surface-variant/40 group hover:border-primary-container transition-colors duration-300">
+              <div className="bg-surface-container-low p-space-lg rounded-2xl shadow-soft relative overflow-hidden border border-surface-variant/40 group hover:border-primary-container transition-colors duration-300">
                 <div className="absolute top-0 left-0 w-full h-0.5 bg-primary-container"></div>
                 <div className="flex items-baseline justify-between mb-space-xs">
                   <span className="font-label-sm text-label-sm uppercase tracking-widest text-outline">
@@ -510,7 +510,7 @@ export default function DesktopHome() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-space-xl">
             {/* Coach 1: Vaibhav */}
-            <div className="coach-card bg-surface-container-low p-space-xl rounded-2xl border border-surface-variant/40 relative shadow-soft flex flex-col justify-between hover:border-primary-container transition-all duration-300 hover:-translate-y-1">
+            <div className="coach-card bg-surface-container-low p-space-xl rounded-2xl border border-surface-variant/40 relative overflow-hidden shadow-soft flex flex-col justify-between hover:border-primary-container transition-all duration-300 hover:-translate-y-1">
               <div className="absolute top-0 left-0 w-full h-1 bg-primary-container"></div>
               <div>
                 <div className="flex items-center gap-space-md mb-space-md">
@@ -559,7 +559,7 @@ export default function DesktopHome() {
             </div>
 
             {/* Coach 2: Hritik */}
-            <div className="coach-card bg-surface-container-low p-space-xl rounded-2xl border border-surface-variant/40 relative shadow-soft flex flex-col justify-between hover:border-primary-container transition-all duration-300 hover:-translate-y-1">
+            <div className="coach-card bg-surface-container-low p-space-xl rounded-2xl border border-surface-variant/40 relative overflow-hidden shadow-soft flex flex-col justify-between hover:border-primary-container transition-all duration-300 hover:-translate-y-1">
               <div className="absolute top-0 left-0 w-full h-1 bg-surface-variant"></div>
               <div>
                 <div className="flex items-center gap-space-md mb-space-md">
@@ -692,7 +692,7 @@ export default function DesktopHome() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-space-lg">
             {/* Card 1 */}
-            <div className="prog-card group bg-surface-container-low hover:bg-surface-container p-space-xl rounded-2xl flex flex-col justify-between transition-all duration-300 shadow-soft relative border border-surface-variant/40 hover:-translate-y-1">
+            <div className="prog-card group bg-surface-container-low hover:bg-surface-container p-space-xl rounded-2xl flex flex-col justify-between transition-all duration-300 shadow-soft relative overflow-hidden border border-surface-variant/40 hover:-translate-y-1">
               <div className="absolute top-0 left-0 right-0 h-1 bg-surface-variant group-hover:bg-primary-container transition-colors"></div>
               <div>
                 <div className="flex items-center justify-between mb-space-md pt-space-xs">
@@ -724,7 +724,7 @@ export default function DesktopHome() {
             </div>
 
             {/* Card 2 */}
-            <div className="prog-card group bg-surface-container-low hover:bg-surface-container p-space-xl rounded-2xl flex flex-col justify-between transition-all duration-300 shadow-soft relative border border-surface-variant/40 hover:-translate-y-1">
+            <div className="prog-card group bg-surface-container-low hover:bg-surface-container p-space-xl rounded-2xl flex flex-col justify-between transition-all duration-300 shadow-soft relative overflow-hidden border border-surface-variant/40 hover:-translate-y-1">
               <div className="absolute top-0 left-0 right-0 h-1 bg-primary-container"></div>
               <div>
                 <div className="flex items-center justify-between mb-space-md pt-space-xs">
@@ -756,7 +756,7 @@ export default function DesktopHome() {
             </div>
 
             {/* Card 3 */}
-            <div className="prog-card group bg-surface-container-low hover:bg-surface-container p-space-xl rounded-2xl flex flex-col justify-between transition-all duration-300 shadow-soft relative border border-surface-variant/40 hover:-translate-y-1">
+            <div className="prog-card group bg-surface-container-low hover:bg-surface-container p-space-xl rounded-2xl flex flex-col justify-between transition-all duration-300 shadow-soft relative overflow-hidden border border-surface-variant/40 hover:-translate-y-1">
               <div className="absolute top-0 left-0 right-0 h-1 bg-surface-variant group-hover:bg-primary-container transition-colors"></div>
               <div>
                 <div className="flex items-center justify-between mb-space-md pt-space-xs">
@@ -895,6 +895,18 @@ export default function DesktopHome() {
               <p className="font-body-sm text-body-sm text-tertiary">
                 Log every set, rep, and weight after training — a real record of your progress, not just a plan on
                 paper.
+              </p>
+            </div>
+
+            <div
+              className="dash-card card-highlight-cycle bg-surface-container-low p-space-lg rounded-2xl border border-surface-variant/40 shadow-soft flex flex-col gap-space-xs hover:border-primary-container transition-all duration-200"
+              style={{ animationDelay: "10.5s" }}
+            >
+              <span className="material-symbols-outlined text-primary-container text-headline-md">bolt</span>
+              <h4 className="font-title-sm text-title-sm text-on-surface uppercase">Calorie Burn Tracking</h4>
+              <p className="font-body-sm text-body-sm text-tertiary">
+                Every logged set adds up to a real session total — see calories burned against what you ate, right on
+                your dashboard.
               </p>
             </div>
           </div>

@@ -558,6 +558,15 @@ export default function MobileHome() {
             <span className="font-title-sm text-title-sm uppercase text-on-surface leading-tight">Workout Log</span>
             <span className="font-body-sm text-body-sm text-tertiary">Track every set, rep &amp; weight</span>
           </div>
+
+          <div
+            className="card-highlight-cycle col-span-2 bg-surface-container p-space-sm rounded-xl border border-surface-variant/30 flex flex-col gap-space-2xs"
+            style={{ animationDelay: "10.5s" }}
+          >
+            <span className="material-symbols-outlined text-primary-container text-title-md">bolt</span>
+            <span className="font-title-sm text-title-sm uppercase leading-tight text-on-surface">Calorie Burn Tracking</span>
+            <span className="font-body-sm text-body-sm text-tertiary">Real session totals — burned vs. eaten, right on your dashboard</span>
+          </div>
         </div>
 
         <Link

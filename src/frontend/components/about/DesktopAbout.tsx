@@ -303,7 +303,7 @@ export default function DesktopAbout() {
           </div>
 
           <div className="grid grid-cols-2 gap-space-lg">
-            <div className="about-anim-item bg-surface-container p-space-xl rounded-2xl shadow-soft relative border border-surface-variant/40 hover:border-primary-container transition-colors">
+            <div className="about-anim-item bg-surface-container p-space-xl rounded-2xl shadow-soft relative overflow-hidden border border-surface-variant/40 hover:border-primary-container transition-colors">
               <div className="w-full h-0.5 bg-primary-container absolute top-0 left-0"></div>
               <div className="flex items-center justify-between mb-space-sm">
                 <span className="font-headline-md text-headline-md text-primary-container">01</span>
@@ -319,7 +319,7 @@ export default function DesktopAbout() {
               </p>
             </div>
 
-            <div className="about-anim-item bg-surface-container p-space-xl rounded-2xl shadow-soft relative border border-surface-variant/40 hover:border-primary-container transition-colors">
+            <div className="about-anim-item bg-surface-container p-space-xl rounded-2xl shadow-soft relative overflow-hidden border border-surface-variant/40 hover:border-primary-container transition-colors">
               <div className="w-full h-0.5 bg-primary-container absolute top-0 left-0"></div>
               <div className="flex items-center justify-between mb-space-sm">
                 <span className="font-headline-md text-headline-md text-primary-container">02</span>
@@ -335,7 +335,7 @@ export default function DesktopAbout() {
               </p>
             </div>
 
-            <div className="about-anim-item bg-surface-container p-space-xl rounded-2xl shadow-soft relative border border-surface-variant/40 hover:border-primary-container transition-colors">
+            <div className="about-anim-item bg-surface-container p-space-xl rounded-2xl shadow-soft relative overflow-hidden border border-surface-variant/40 hover:border-primary-container transition-colors">
               <div className="w-full h-0.5 bg-primary-container absolute top-0 left-0"></div>
               <div className="flex items-center justify-between mb-space-sm">
                 <span className="font-headline-md text-headline-md text-primary-container">03</span>
@@ -351,7 +351,7 @@ export default function DesktopAbout() {
               </p>
             </div>
 
-            <div className="about-anim-item bg-surface-container p-space-xl rounded-2xl shadow-soft relative border border-surface-variant/40 hover:border-primary-container transition-colors">
+            <div className="about-anim-item bg-surface-container p-space-xl rounded-2xl shadow-soft relative overflow-hidden border border-surface-variant/40 hover:border-primary-container transition-colors">
               <div className="w-full h-0.5 bg-primary-container absolute top-0 left-0"></div>
               <div className="flex items-center justify-between mb-space-sm">
                 <span className="font-headline-md text-headline-md text-primary-container">04</span>

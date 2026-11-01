@@ -7,8 +7,8 @@ import { INSTAGRAM_GYM, INSTAGRAM_VAIBHAV, INSTAGRAM_HRITIK } from "@/frontend/l
 export default function SiteFooter() {
   return (
     <footer className="w-full bg-surface-container-lowest border-t border-surface-variant/60 mt-auto pb-20 xl:pb-0">
-      <div className="max-w-container-max mx-auto px-gutter-mobile lg:px-gutter-desktop py-space-2xl lg:py-space-3xl">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-space-xl">
+      <div className="max-w-container-max mx-auto px-gutter-mobile lg:px-gutter-desktop py-space-2xl lg:py-space-3xl xl:py-space-4xl">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-space-xl lg:gap-space-2xl">
           <div className="flex flex-col gap-space-sm">
             <div className="flex items-center gap-space-sm">
               <Image
@@ -32,8 +32,8 @@ export default function SiteFooter() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-space-xs">
-            <span className="font-title-sm text-title-sm uppercase tracking-wider text-on-surface border-b border-surface-variant/40 pb-space-2xs mb-space-xs">
+          <div className="flex flex-col gap-space-sm">
+            <span className="font-title-sm text-title-sm uppercase tracking-wider text-on-surface border-b border-surface-variant/40 pb-space-xs mb-space-sm">
               HQ &amp; Timings
             </span>
             <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
@@ -46,8 +46,8 @@ export default function SiteFooter() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-space-xs">
-            <span className="font-title-sm text-title-sm uppercase tracking-wider text-on-surface border-b border-surface-variant/40 pb-space-2xs mb-space-xs">
+          <div className="flex flex-col gap-space-sm">
+            <span className="font-title-sm text-title-sm uppercase tracking-wider text-on-surface border-b border-surface-variant/40 pb-space-xs mb-space-sm">
               Navigation
             </span>
             <div className="grid grid-cols-2 gap-space-2xs font-label-md text-label-md uppercase">
@@ -60,11 +60,11 @@ export default function SiteFooter() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-space-xs">
-            <span className="font-title-sm text-title-sm uppercase tracking-wider text-on-surface border-b border-surface-variant/40 pb-space-2xs mb-space-xs">
+          <div className="flex flex-col gap-space-sm">
+            <span className="font-title-sm text-title-sm uppercase tracking-wider text-on-surface border-b border-surface-variant/40 pb-space-xs mb-space-sm">
               Direct Line
             </span>
-            <div className="flex flex-col gap-space-xs">
+            <div className="flex flex-col gap-space-sm">
               {/* One row per coach: name+phone (already a tap-to-call link)
                   on the left, WhatsApp/Instagram as small icon buttons on
                   the right of that SAME row — grouping by row makes it
@@ -116,7 +116,7 @@ export default function SiteFooter() {
           </div>
         </div>
 
-        <div className="mt-space-xl pt-space-md border-t border-surface-variant/30 flex flex-wrap items-center justify-center gap-x-space-md gap-y-space-2xs">
+        <div className="mt-space-xl lg:mt-space-2xl pt-space-md border-t border-surface-variant/30 flex flex-wrap items-center justify-center gap-x-space-md gap-y-space-2xs">
           <Link className="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant hover:text-primary-container transition-colors" href="/privacy-policy">
             Privacy Policy
           </Link>
