@@ -12,6 +12,7 @@ import { deleteOldEmailMessages } from "@/backend/services/email";
 import { deleteOldOtps } from "@/backend/auth/otp";
 import { deleteOldTrialRegistrations } from "@/backend/services/trial";
 import { deleteOldFeePayments } from "@/backend/services/admin/feesAdmin";
+import { deleteOldRateLimitHits } from "@/backend/lib/rateLimit";
 import { verifyCronRequest } from "@/backend/lib/cronAuth";
 
 // Streak data lives entirely in each member's browser localStorage, not the
@@ -36,6 +37,7 @@ export async function GET(request: Request) {
       otps,
       trialRegistrations,
       feePayments,
+      rateLimitHits,
     ] = await Promise.all([
       deleteOldWorkoutLogs(),
       deleteOldFoodLogs(),
@@ -51,6 +53,7 @@ export async function GET(request: Request) {
       deleteOldOtps(),
       deleteOldTrialRegistrations(),
       deleteOldFeePayments(),
+      deleteOldRateLimitHits(),
     ]);
     return NextResponse.json({
       status: "ok",
@@ -68,6 +71,7 @@ export async function GET(request: Request) {
       otpsDeleted: otps.deleted,
       trialRegistrationsDeleted: trialRegistrations.deleted,
       feePaymentsDeleted: feePayments.deleted,
+      rateLimitHitsDeleted: rateLimitHits.deleted,
     });
   } catch (err) {
     console.error(err);

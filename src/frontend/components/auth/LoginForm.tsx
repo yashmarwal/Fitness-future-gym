@@ -46,11 +46,12 @@ export default function LoginForm() {
       setResolvedPhone(data.phone);
       return true;
     }
-    if (data.status === "not_found") {
-      setError("No membership found for that phone or email. Contact the front desk.");
-    } else {
-      setError(data.message ?? "Something went wrong.");
-    }
+    // No separate "not found" case on purpose — the backend always responds
+    // "sent" so this endpoint can't be used to check whether a phone/email
+    // is a registered member (security audit, 2026-11-04). A phone/email
+    // with no real account just never actually gets a code, and entering
+    // anything on the next screen fails the same way a wrong code would.
+    setError(data.message ?? "Something went wrong.");
     return false;
   }
 

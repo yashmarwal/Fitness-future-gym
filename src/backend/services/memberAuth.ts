@@ -33,9 +33,9 @@ export async function deleteOldPendingSignups(): Promise<{ deleted: number }> {
   return { deleted: data?.length ?? 0 };
 }
 
-export type RequestOtpResult =
-  | { status: "sent"; devCode?: string; phone: string }
-  | { status: "not_found" };
+// Deliberately only one real outcome shape — see requestMemberOtp below for
+// why "not found" is never distinguishable from "sent" in the response.
+export type RequestOtpResult = { status: "sent"; devCode?: string; phone: string };
 
 // Accepts either a phone number or an email as the login identifier. Looked
 // up via two separate .eq() calls (not a single .or() with the raw value
@@ -69,7 +69,14 @@ export async function requestMemberOtp(identifier: string): Promise<RequestOtpRe
     member = byEmail;
   }
 
-  if (!member || !member.phone) return { status: "not_found" };
+  // No real member at this phone/email: respond exactly like a real send
+  // (same shape, same "sent" status) instead of a distinguishable
+  // "not_found" — otherwise this endpoint becomes a free oracle for
+  // checking whether a given phone/email is a registered member (security
+  // audit, 2026-11-04). No OTP is actually issued; a code typed against
+  // this identifier will just fail verification the same way a wrong code
+  // does against a real one.
+  if (!member || !member.phone) return { status: "sent", phone: phoneCandidate };
 
   const code = await issueOtp(member.phone);
   // null means a still-valid code was issued moments ago (see issueOtp) —

@@ -124,7 +124,13 @@ export async function getMember(id: string): Promise<AdminMember | null> {
 // query returns nothing rather than the first N members alphabetically,
 // which would look like a bug ("why do these specific people show up").
 export async function searchMembers(query: string, limit = 8): Promise<MemberSearchResult[]> {
-  const q = query.trim();
+  // Comma/parens have structural meaning in PostgREST's .or() filter syntax
+  // (comma separates clauses, parens group them) — stripped before this
+  // gets interpolated into the filter string below, so a search string
+  // can't inject extra conditions beyond the two intended here (security
+  // audit, 2026-11-04). No real name or membership number legitimately
+  // contains either character, so this never affects a genuine search.
+  const q = query.trim().replace(/[,()]/g, "");
   if (!q) return [];
   const db = getDb();
   const { data, error } = await db

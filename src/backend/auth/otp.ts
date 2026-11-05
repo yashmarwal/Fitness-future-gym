@@ -96,11 +96,17 @@ async function isLockedOut(otpId: string): Promise<boolean> {
   return ((data as { attempt_count?: number }).attempt_count ?? 0) >= MAX_VERIFY_ATTEMPTS;
 }
 
+// A single atomic UPDATE via a Postgres function (see schema.sql), not a
+// JS-side read-then-write — the old version did SELECT then UPDATE as two
+// separate round-trips, so several truly parallel verify-OTP requests could
+// each read the same stale count before any of their increments committed,
+// letting more real guesses through per "round" than MAX_VERIFY_ATTEMPTS
+// intends (security audit, 2026-11-04). Same fail-open posture as
+// isLockedOut above if the function hasn't been migrated yet.
 async function recordFailedAttempt(otpId: string): Promise<void> {
   const db = getDb();
-  const { data } = await db.from("login_otps").select("attempt_count").eq("id", otpId).maybeSingle();
-  const current = (data as { attempt_count?: number } | null)?.attempt_count ?? 0;
-  await db.from("login_otps").update({ attempt_count: current + 1 }).eq("id", otpId);
+  const { error } = await db.rpc("increment_otp_attempts", { p_otp_id: otpId });
+  if (error) console.error("[otp] failed to record attempt:", error.message);
 }
 
 // Checks a code WITHOUT consuming it. Split out from the old all-in-one

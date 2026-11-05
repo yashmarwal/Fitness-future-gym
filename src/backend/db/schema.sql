@@ -44,6 +44,31 @@ create extension if not exists pgcrypto;
 -- to bring existing members up to the new default — a column default only
 -- applies to rows inserted after it changes, not retroactively.)
 --
+-- Also run this whole block — new table + function added by the 2026-11-04
+-- security audit fixes (rate limiting on admin login / OTP-signup-trial /
+-- attendance check-in, and an atomic OTP attempt counter). Safe to run even
+-- if you also re-run the full schema below; every statement here is
+-- idempotent.
+--
+--   create table if not exists rate_limit_hits (
+--     id uuid primary key default gen_random_uuid(),
+--     bucket text not null,
+--     key text not null,
+--     created_at timestamptz not null default now()
+--   );
+--   create index if not exists rate_limit_hits_bucket_key_created_idx
+--     on rate_limit_hits (bucket, key, created_at desc);
+--   alter table rate_limit_hits enable row level security;
+--
+--   create or replace function increment_otp_attempts(p_otp_id uuid)
+--   returns integer
+--   language sql
+--   as $$
+--     update login_otps set attempt_count = attempt_count + 1
+--     where id = p_otp_id
+--     returning attempt_count;
+--   $$;
+--
 --   alter table members add column if not exists notify_water boolean not null default true;
 --   alter table members add column if not exists notify_meal_log boolean not null default true;
 --   alter table members add column if not exists notify_streak boolean not null default true;
@@ -686,6 +711,35 @@ create table if not exists audit_log (
   created_at timestamptz not null default now()
 );
 
+-- ── Rate limiting ────────────────────────────────────────────────────────
+-- Backs src/backend/lib/rateLimit.ts — a loose, DB-backed limiter for
+-- admin login, OTP-request/signup/trial-registration, and the attendance
+-- check-in endpoint (security audit, 2026-11-04). `bucket` scopes the limit
+-- to one endpoint (e.g. "admin_login"), `key` is the caller's IP.
+create table if not exists rate_limit_hits (
+  id uuid primary key default gen_random_uuid(),
+  bucket text not null,
+  key text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists rate_limit_hits_bucket_key_created_idx
+  on rate_limit_hits (bucket, key, created_at desc);
+
+-- Atomic equivalent of the old recordFailedAttempt (otp.ts): a single
+-- server-side UPDATE instead of a JS-side read-then-write, which closes
+-- the race where several parallel verify-OTP requests could each read the
+-- same stale count before any of their increments committed (security
+-- audit, 2026-11-04).
+create or replace function increment_otp_attempts(p_otp_id uuid)
+returns integer
+language sql
+as $$
+  update login_otps set attempt_count = attempt_count + 1
+  where id = p_otp_id
+  returning attempt_count;
+$$;
+
 -- ── Row Level Security ──────────────────────────────────────────────────
 -- Every table gets RLS enabled, with NO policies added. That's deliberate,
 -- not incomplete: this app's entire backend (src/backend/db/client.ts)
@@ -729,3 +783,4 @@ alter table email_messages enable row level security;
 alter table trial_registrations enable row level security;
 alter table trial_phone_claims enable row level security;
 alter table audit_log enable row level security;
+alter table rate_limit_hits enable row level security;

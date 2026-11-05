@@ -23,6 +23,16 @@ export const ADMIN_SESSION_SECONDS = 60 * 60 * 24 * 365 * 5;
 function getSecretKey() {
   const secret = process.env.SESSION_SECRET;
   if (!secret) {
+    // Fails loudly instead of silently signing/verifying every session with
+    // a hardcoded, publicly-known fallback string — that fallback used to
+    // apply unconditionally, which would have meant anyone could forge a
+    // valid admin or member session the moment this var went missing from
+    // production config (security audit, 2026-11-04). Local dev without the
+    // var set still gets the fallback, with a loud warning, so `npm run dev`
+    // keeps working out of the box.
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("SESSION_SECRET is not set — refusing to sign or verify sessions in production.");
+    }
     console.warn(
       "SESSION_SECRET is not set — using an insecure development fallback. Set it before deploying."
     );
