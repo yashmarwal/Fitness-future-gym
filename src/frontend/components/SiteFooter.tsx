@@ -144,14 +144,14 @@ export default function SiteFooter() {
 
         <div className="mt-space-sm pt-space-sm border-t border-surface-variant/20 flex justify-center">
           <p className="font-body-sm text-body-sm text-tertiary-fixed-dim">
-            Developed by{" "}
+            Built by{" "}
             <a
               href="https://wa.me/918595475007?text=Hello%2C%20I%E2%80%99m%20interested%20in%20developing%20a%20website."
               target="_blank"
               rel="noreferrer"
               className="text-primary-container hover:underline"
             >
-              Yash Marwal
+              Phaseline
             </a>
           </p>
         </div>
