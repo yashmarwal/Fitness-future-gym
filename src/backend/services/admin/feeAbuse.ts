@@ -8,8 +8,8 @@ import { sendEmailTemplate } from "@/backend/services/email";
 import { createNotification } from "@/backend/services/memberNotifications";
 import { sendPushToMember } from "@/backend/services/pushNotifications";
 import { mapWithConcurrency } from "@/backend/lib/concurrency";
-import { getIstDateString } from "@/frontend/lib/date";
-import { hasMissedAtLeastNEligibleDays } from "@/backend/services/gymCalendar";
+import { getIstDateString, addIstDays } from "@/frontend/lib/date";
+import { hasMissedAtLeastNEligibleDays, getHolidaySet } from "@/backend/services/gymCalendar";
 
 // How many members get messaged in parallel from the loops below
 // (autoBlockOverdueMembers) — high enough to clear a few hundred overdue
@@ -83,7 +83,7 @@ export async function countNeverBilledMembers(): Promise<number> {
 function computeFlagReason(row: Record<string, unknown>): string {
   const dueDate = row.fee_due_date as string | null;
   if (!dueDate) return "Never billed — no fee due date on file";
-  if (dueDate < new Date().toISOString().slice(0, 10)) return `Fee overdue since ${dueDate}`;
+  if (dueDate < getIstDateString()) return `Fee overdue since ${dueDate}`;
   return "Fee status needs review";
 }
 
@@ -91,7 +91,7 @@ export async function listUnpaidActiveMembers(): Promise<UnpaidActiveMember[]> {
   const db = getDb();
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - RECENTLY_ACTIVE_DAYS);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getIstDateString();
 
   const { data, error } = await db
     .from("members")
@@ -173,12 +173,19 @@ async function notifyBlocked(
   await sendPushToMember(id, { title: "Membership Blocked", body, url: "/dashboard/fees" }).catch(() => {});
 }
 
-// Writes frozen_reason/frozen_at too when those columns exist (see the
-// migration in schema.sql), but falls back to just the core is_frozen flag
-// if that migration hasn't been run yet — the actual block/unblock
-// mechanism (denying check-in and dashboard access) works either way, it's
-// only the audit trail (why/when) that needs the migration.
-export async function blockMember(id: string, reason: string): Promise<void> {
+// A typed companion to the free-text `reason` string, written alongside it
+// so liftAutomaticFeeBlock (below) can tell an automatic fee block apart
+// from a manual one without parsing generated English sentences — see the
+// regex it used to depend on for why that was fragile.
+export type AutoBlockReasonCode = "fee_overdue" | "never_billed" | "inactive";
+
+// Writes frozen_reason/frozen_at/frozen_reason_code too when those columns
+// exist (see the migration in schema.sql), but degrades a tier at a time if
+// they haven't been run yet — the actual block/unblock mechanism (denying
+// check-in and dashboard access) works either way, it's only the audit
+// trail (why/when/what-kind) that needs the migration. `reasonCode` is
+// omitted for a manual admin block (there's no automatic "kind" to record).
+export async function blockMember(id: string, reason: string, reasonCode?: AutoBlockReasonCode): Promise<void> {
   const db = getDb();
 
   // Was this member already blocked? The write below always happens
@@ -191,26 +198,26 @@ export async function blockMember(id: string, reason: string): Promise<void> {
   const { data: before } = await db.from("members").select("is_frozen").eq("id", id).maybeSingle();
   const wasAlreadyBlocked = before?.is_frozen === true;
 
-  const { data, error } = await db
-    .from("members")
-    .update({ is_frozen: true, frozen_reason: reason, frozen_at: new Date().toISOString() })
-    .eq("id", id)
-    .select("full_name, phone, email")
-    .maybeSingle();
-
-  if (error) {
-    if (!isMissingColumnError(error)) throw new Error(`Failed to block member: ${error.message}`);
-    const { data: fallbackData, error: fallbackError } = await db
+  const attempts = [
+    { is_frozen: true, frozen_reason: reason, frozen_reason_code: reasonCode ?? null, frozen_at: new Date().toISOString() },
+    { is_frozen: true, frozen_reason: reason, frozen_at: new Date().toISOString() },
+    { is_frozen: true },
+  ];
+  for (let i = 0; i < attempts.length; i++) {
+    const { data, error } = await db
       .from("members")
-      .update({ is_frozen: true })
+      .update(attempts[i])
       .eq("id", id)
       .select("full_name, phone, email")
       .maybeSingle();
-    if (fallbackError) throw new Error(`Failed to block member: ${fallbackError.message}`);
-    if (!wasAlreadyBlocked) after(() => notifyBlocked(id, fallbackData, reason));
-    return;
+    if (!error) {
+      if (!wasAlreadyBlocked) after(() => notifyBlocked(id, data, reason));
+      return;
+    }
+    if (!isMissingColumnError(error) || i === attempts.length - 1) {
+      throw new Error(`Failed to block member: ${error.message}`);
+    }
   }
-  if (!wasAlreadyBlocked) after(() => notifyBlocked(id, data, reason));
 }
 
 // Tells the member their access is back, on every channel — the same
@@ -280,6 +287,13 @@ export async function unblockMember(id: string): Promise<void> {
   // Written in tiers so a not-yet-run migration degrades to the old
   // behavior instead of failing the unblock.
   const payloads: Record<string, unknown>[] = [
+    {
+      is_frozen: false,
+      frozen_reason: null,
+      frozen_reason_code: null,
+      frozen_at: null,
+      unblocked_at: new Date().toISOString(),
+    },
     { is_frozen: false, frozen_reason: null, frozen_at: null, unblocked_at: new Date().toISOString() },
     { is_frozen: false, frozen_reason: null, frozen_at: null },
     { is_frozen: false },
@@ -315,11 +329,35 @@ export async function getBlockReason(id: string): Promise<string | null> {
 // of leaving the admin to also remember a separate Unblock click. Only
 // touches automatic fee blocks: a manual block, or an inactivity block
 // (unrelated to the fee), is left exactly as it was.
+//
+// Kept as a fallback for rows blocked before frozen_reason_code existed (or
+// on a database that hasn't run that migration yet) — the primary check
+// below is the typed reasonCode; this regex only fires when that's null.
 const AUTO_FEE_BLOCK_RE = /^(never billed|fee overdue).*\(automatic\)$/i;
 
 export async function liftAutomaticFeeBlock(id: string): Promise<void> {
-  const reason = await getBlockReason(id);
-  if (reason && AUTO_FEE_BLOCK_RE.test(reason)) await unblockMember(id);
+  const db = getDb();
+  let reason: string | null = null;
+  let reasonCode: AutoBlockReasonCode | null = null;
+
+  const full = await db.from("members").select("frozen_reason, frozen_reason_code").eq("id", id).maybeSingle();
+  if (!full.error) {
+    reason = (full.data?.frozen_reason as string | null) ?? null;
+    reasonCode = (full.data as { frozen_reason_code?: AutoBlockReasonCode | null } | null)?.frozen_reason_code ?? null;
+  } else if (isMissingColumnError(full.error)) {
+    // frozen_reason_code migration not run yet — same reason lookup
+    // getBlockReason already does, just inlined to avoid a second round trip.
+    reason = await getBlockReason(id);
+  } else {
+    return;
+  }
+
+  const isAutoFeeBlock =
+    reasonCode !== null
+      ? reasonCode === "fee_overdue" || reasonCode === "never_billed"
+      : !!reason && AUTO_FEE_BLOCK_RE.test(reason);
+
+  if (isAutoFeeBlock) await unblockMember(id);
 }
 
 type PendingBlock = { id: string; full_name: string; phone: string | null; email: string | null };
@@ -332,9 +370,7 @@ const AUTO_BLOCK_OVERDUE_DAYS = 5;
 // instead of a second, driftable copy of it.
 async function findOverdueMembersToBlock(): Promise<PendingBlock[]> {
   const db = getDb();
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - AUTO_BLOCK_OVERDUE_DAYS);
-  const cutoffStr = cutoff.toISOString().slice(0, 10);
+  const cutoffStr = addIstDays(getIstDateString(), -AUTO_BLOCK_OVERDUE_DAYS);
 
   // No post-unblock grace window here (unlike the inactivity rule below) —
   // deliberately: once a payment is recorded, fee_due_date is either back in
@@ -373,7 +409,7 @@ export async function autoBlockOverdueMembers(): Promise<{ blocked: number }> {
   // gym-wide overdue sweep could realistically hit dozens of members; see
   // backend/lib/concurrency.ts.
   await mapWithConcurrency(members, NOTIFY_CONCURRENCY, (member) =>
-    blockMember(member.id, `Fee overdue ${AUTO_BLOCK_OVERDUE_DAYS}+ days (automatic)`)
+    blockMember(member.id, `Fee overdue ${AUTO_BLOCK_OVERDUE_DAYS}+ days (automatic)`, "fee_overdue")
   );
 
   return { blocked: members.length };
@@ -421,16 +457,29 @@ async function findInactiveMembersToBlock(): Promise<InactiveRow[]> {
   const members = (res.data ?? []) as unknown as InactiveRow[];
 
   const toBlock: InactiveRow[] = [];
-  for (const member of members) {
-    // The clock starts at the LATER of their last real check-in and the
-    // moment they were last unblocked — a blocked member can't check in, so
-    // measuring only from last_checked_in_at would count the whole time they
-    // were locked out against them and re-block them the morning after they
-    // pay, before they've had one open day to show up.
+  if (members.length === 0) return toBlock;
+
+  // The clock starts at the LATER of their last real check-in and the
+  // moment they were last unblocked — a blocked member can't check in, so
+  // measuring only from last_checked_in_at would count the whole time they
+  // were locked out against them and re-block them the morning after they
+  // pay, before they've had one open day to show up.
+  const withFromDay = members.map((member) => {
     const lastDay = getIstDateString(new Date(member.last_checked_in_at));
     const unblockedDay = member.unblocked_at ? getIstDateString(new Date(member.unblocked_at)) : null;
     const fromDay = unblockedDay && unblockedDay > lastDay ? unblockedDay : lastDay;
-    if (await hasMissedAtLeastNEligibleDays(fromDay, today, AUTO_BLOCK_INACTIVE_ELIGIBLE_DAYS)) {
+    return { member, fromDay };
+  });
+
+  // One gym_holidays query for the whole batch instead of one per member —
+  // this used to call hasMissedAtLeastNEligibleDays (which queries
+  // gym_holidays itself) inside the loop, turning every lapsed member into
+  // its own sequential DB round-trip.
+  const earliestFromDay = withFromDay.reduce((min, x) => (x.fromDay < min ? x.fromDay : min), today);
+  const holidays = await getHolidaySet(addIstDays(earliestFromDay, 1), today);
+
+  for (const { member, fromDay } of withFromDay) {
+    if (await hasMissedAtLeastNEligibleDays(fromDay, today, AUTO_BLOCK_INACTIVE_ELIGIBLE_DAYS, holidays)) {
       toBlock.push(member);
     }
   }
@@ -441,7 +490,7 @@ export async function autoBlockInactiveMembers(): Promise<{ blocked: number }> {
   const toBlock = await findInactiveMembersToBlock();
 
   await mapWithConcurrency(toBlock, NOTIFY_CONCURRENCY, (member) =>
-    blockMember(member.id, `No check-in for ${AUTO_BLOCK_INACTIVE_ELIGIBLE_DAYS}+ attendance days (automatic)`)
+    blockMember(member.id, `No check-in for ${AUTO_BLOCK_INACTIVE_ELIGIBLE_DAYS}+ attendance days (automatic)`, "inactive")
   );
 
   return { blocked: toBlock.length };
@@ -460,9 +509,7 @@ const NEVER_BILLED_GRACE_DAYS = 3;
 // half, reused by previewUpcomingAutoBlocks.
 async function findNeverBilledMembersToBlock(): Promise<PendingBlock[]> {
   const db = getDb();
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - NEVER_BILLED_GRACE_DAYS);
-  const cutoffStr = cutoff.toISOString().slice(0, 10);
+  const cutoffStr = addIstDays(getIstDateString(), -NEVER_BILLED_GRACE_DAYS);
 
   // No post-unblock grace window here either, same reasoning as
   // autoBlockOverdueMembers above — a member only leaves this query once a
@@ -489,7 +536,7 @@ export async function autoBlockNeverBilledMembers(): Promise<{ blocked: number }
   const members = await findNeverBilledMembersToBlock();
 
   await mapWithConcurrency(members, NOTIFY_CONCURRENCY, (member) =>
-    blockMember(member.id, `Never billed — ${NEVER_BILLED_GRACE_DAYS}+ days since joining (automatic)`)
+    blockMember(member.id, `Never billed — ${NEVER_BILLED_GRACE_DAYS}+ days since joining (automatic)`, "never_billed")
   );
 
   return { blocked: members.length };

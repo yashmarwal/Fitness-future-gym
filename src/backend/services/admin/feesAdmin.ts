@@ -8,6 +8,8 @@ import { deliverPaymentInvoice } from "@/backend/services/invoiceDelivery";
 import { sendWhatsAppTemplate } from "@/backend/services/whatsapp";
 import { unblockMember } from "@/backend/services/admin/feeAbuse";
 
+const DUPLICATE_PAYMENT_WINDOW_SECONDS = 10;
+
 export async function listFeePayments(limit = 100): Promise<FeePaymentRow[]> {
   const db = getDb();
   const { data, error } = await db
@@ -73,6 +75,27 @@ export async function recordManualPayment(
   if (memberError) throw new Error(`Failed to load member: ${memberError.message}`);
   if (!member) throw new Error("Member not found.");
 
+  // Double-click / retry-after-flaky-network guard: an identical payment
+  // for the same member within a few seconds is almost certainly the same
+  // submit landing twice, not two genuinely separate payments — same
+  // "don't double up on a near-simultaneous resubmit" reasoning as
+  // issueOtp's REISSUE_DEDUPE_SECONDS. A real second payment (different
+  // amount/method, or even the same ones more than 10s apart) still goes
+  // through normally.
+  const dedupeCutoff = new Date(Date.now() - DUPLICATE_PAYMENT_WINDOW_SECONDS * 1000).toISOString();
+  const { data: recentDuplicate, error: dupeError } = await db
+    .from("fee_payments")
+    .select("id")
+    .eq("member_id", memberId)
+    .eq("amount", amount)
+    .eq("method", method)
+    .eq("status", "paid")
+    .gte("paid_at", dedupeCutoff)
+    .limit(1)
+    .maybeSingle();
+  if (dupeError) throw new Error(`Failed to check for duplicate payment: ${dupeError.message}`);
+  if (recentDuplicate) return;
+
   const { data: payment, error } = await db
     .from("fee_payments")
     .insert({
@@ -109,9 +132,11 @@ export async function recordManualPayment(
     : member.joined_at
       ? new Date(member.joined_at)
       : new Date();
-  const nextDueDate = new Date(anchor);
-  nextDueDate.setMonth(nextDueDate.getMonth() + durationMonths);
-  const nextDueDateStr = nextDueDate.toISOString().slice(0, 10);
+  // monthsAgo (below) clamps the day-of-month, so an anchor on the 31st
+  // doesn't silently drift into the next month (e.g. Jan 31 + 1 month used
+  // to land on Mar 3, not Feb 28/29) — same helper deleteOldFeePayments
+  // already relies on for its own cutoff math.
+  const nextDueDateStr = monthsAgo(anchor, -durationMonths).toISOString().slice(0, 10);
 
   // Deliberately no "if this still lands in the past, start from today"
   // fallback — the owner's explicit call: the due date always stays
@@ -140,7 +165,12 @@ export async function recordManualPayment(
     fee_amount: effectiveFeeAmount,
   };
 
-  await db.from("members").update(patch).eq("id", memberId);
+  const { error: memberUpdateError } = await db.from("members").update(patch).eq("id", memberId);
+  if (memberUpdateError) {
+    throw new Error(
+      `Payment was recorded but updating the member's due date/plan failed: ${memberUpdateError.message}. Check member ${memberId} manually.`
+    );
+  }
 
   // Recording a payment is the "fees updated" signal that lifts a
   // fee-abuse block (admin/feeAbuse.ts) — unconditional, not just for
@@ -349,7 +379,7 @@ export async function countOverdueMembers(): Promise<number> {
     .from("members")
     .select("id", { count: "exact", head: true })
     .eq("is_active", true)
-    .lt("fee_due_date", new Date().toISOString().slice(0, 10));
+    .lt("fee_due_date", getIstDateString());
 
   if (error) throw new Error(`Failed to count overdue members: ${error.message}`);
   return count ?? 0;

@@ -102,7 +102,7 @@ export async function listUpcomingHolidays(): Promise<GymHoliday[]> {
 // membership checks in the day-by-day loops below. Fails open (empty set)
 // if the migration hasn't run — Sunday-exemption still works either way,
 // since that's pure day-of-week math with no DB dependency.
-async function getHolidaySet(fromInclusive: string, toInclusive: string): Promise<Set<string>> {
+export async function getHolidaySet(fromInclusive: string, toInclusive: string): Promise<Set<string>> {
   if (fromInclusive > toInclusive) return new Set();
   const db = getDb();
   const { data, error } = await db
@@ -145,15 +145,26 @@ export async function isGapFullyRestDays(fromDay: string, toDay: string): Promis
 // all-or-nothing check. Powers the 3-day inactivity auto-block
 // (admin/feeAbuse.ts::autoBlockInactiveMembers). Short-circuits once the
 // threshold is reached rather than always counting the full range.
-export async function hasMissedAtLeastNEligibleDays(fromDay: string, today: string, n: number): Promise<boolean> {
+//
+// Takes an optional pre-fetched `holidays` set so a caller checking many
+// members (findInactiveMembersToBlock) can load gym_holidays ONCE for the
+// whole batch instead of once per member — that used to be a sequential
+// DB round-trip per lapsed member, which is exactly what made the admin
+// dashboard occasionally crawl as the lapsed-member count grew.
+export async function hasMissedAtLeastNEligibleDays(
+  fromDay: string,
+  today: string,
+  n: number,
+  holidays?: Set<string>
+): Promise<boolean> {
   const start = addIstDays(fromDay, 1);
   if (start > today) return false;
 
-  const holidays = await getHolidaySet(start, today);
+  const holidaySet = holidays ?? (await getHolidaySet(start, today));
   let cursor = start;
   let missed = 0;
   while (cursor <= today) {
-    if (!isIstSunday(cursor) && !holidays.has(cursor)) {
+    if (!isIstSunday(cursor) && !holidaySet.has(cursor)) {
       missed += 1;
       if (missed >= n) return true;
     }

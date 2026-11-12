@@ -1,6 +1,7 @@
 import "server-only";
 import { getDb } from "@/backend/db/client";
 import type { AlertMember } from "@/types/admin";
+import { getIstDateString, addIstDays } from "@/frontend/lib/date";
 
 const RECENT_MISS_DAYS = 3;
 const INACTIVE_DAYS = 120;
@@ -8,19 +9,23 @@ const TRIAL_DAYS = 2;
 const UPCOMING_DUE_DAYS = 3;
 const UPCOMING_BIRTHDAY_DAYS = 7;
 
+// Plain UTC-based "N days ago" — fine against timestamptz columns
+// (last_checked_in_at/checked_in_at), since those compare absolute instants
+// and a timezone offset on the cutoff itself doesn't change what it means.
 function daysAgo(days: number): string {
   const d = new Date();
   d.setDate(d.getDate() - days);
   return d.toISOString();
 }
 
-function daysAhead(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
-const today = () => new Date().toISOString().slice(0, 10);
+// IST calendar date, not UTC — fee_due_date/joined_at are plain `date`
+// columns (no timezone), so comparing them against a UTC-rolled-over date
+// string would be off by one day for the ~5.5 hours after UTC midnight
+// (00:00–05:30 IST), same class of bug already fixed elsewhere via
+// getIstDateString.
+const today = () => getIstDateString();
+const daysAhead = (days: number) => addIstDays(today(), days);
+const dateDaysAgo = (days: number) => addIstDays(today(), -days);
 
 export async function listOverdueFeeMembers(): Promise<AlertMember[]> {
   const db = getDb();
@@ -117,7 +122,7 @@ export async function listTrialOverMembers(): Promise<AlertMember[]> {
     .select("id, full_name, membership_number, joined_at")
     .eq("is_active", true)
     .is("plan", null)
-    .lte("joined_at", daysAgo(TRIAL_DAYS).slice(0, 10));
+    .lte("joined_at", dateDaysAgo(TRIAL_DAYS));
 
   if (error) throw new Error(`Failed to load trial-over members: ${error.message}`);
   return (data ?? []).map((m) => ({
@@ -139,11 +144,18 @@ export async function listUpcomingBirthdays(): Promise<AlertMember[]> {
   if (error) throw new Error(`Failed to load birthdays: ${error.message}`);
 
   const now = new Date();
+  const todayMidnight = new Date(now.toDateString());
   return (data ?? [])
     .filter((m) => {
       const dob = new Date(m.date_of_birth as string);
-      const nextBirthday = new Date(now.getFullYear(), dob.getMonth(), dob.getDate());
-      const diffDays = (nextBirthday.getTime() - new Date(now.toDateString()).getTime()) / 86400000;
+      let nextBirthday = new Date(now.getFullYear(), dob.getMonth(), dob.getDate());
+      // This year's occurrence has already passed (e.g. checking in late
+      // December for an early-January birthday) — roll to next year so it
+      // still counts as "upcoming" instead of silently never showing.
+      if (nextBirthday.getTime() < todayMidnight.getTime()) {
+        nextBirthday = new Date(now.getFullYear() + 1, dob.getMonth(), dob.getDate());
+      }
+      const diffDays = (nextBirthday.getTime() - todayMidnight.getTime()) / 86400000;
       return diffDays >= 0 && diffDays <= UPCOMING_BIRTHDAY_DAYS;
     })
     .map((m) => ({

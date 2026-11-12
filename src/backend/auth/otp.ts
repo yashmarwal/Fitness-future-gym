@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, randomInt } from "node:crypto";
+import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { getDb } from "@/backend/db/client";
 
 // Bumped from 10 → 15 minutes: with WhatsApp not yet configured, email is
@@ -74,7 +74,13 @@ export async function issueOtp(phone: string): Promise<string | null> {
   return code;
 }
 
-export type OtpCheckResult = { valid: true; otpId: string } | { valid: false };
+// `reason` is purely diagnostic (every current caller only reads `.valid`)
+// — named here instead of left implicit in four separate early-returns, so
+// the real states (no code was ever requested, it expired, it's locked
+// out from too many wrong guesses, or this guess itself was wrong) are a
+// type, not something you have to re-derive by reading this function.
+export type OtpInvalidReason = "not_found" | "expired" | "locked_out" | "wrong_code";
+export type OtpCheckResult = { valid: true; otpId: string } | { valid: false; reason: OtpInvalidReason };
 
 // A 6-digit code is only 1,000,000 combinations — within the 15-minute TTL
 // that's brute-forceable with unlimited guesses otherwise. Once a single
@@ -132,13 +138,20 @@ export async function checkOtp(phone: string, code: string): Promise<OtpCheckRes
     throw new Error(`Failed to look up OTP: ${error.message}`);
   }
 
-  if (!data) return { valid: false };
-  if (new Date(data.expires_at) < new Date()) return { valid: false };
-  if (await isLockedOut(data.id)) return { valid: false };
+  if (!data) return { valid: false, reason: "not_found" };
+  if (new Date(data.expires_at) < new Date()) return { valid: false, reason: "expired" };
+  if (await isLockedOut(data.id)) return { valid: false, reason: "locked_out" };
 
-  if (data.code_hash !== hashCode(phone, code)) {
+  // timingSafeEqual, not !== — both are fixed-length sha256 hex digests, so
+  // a plain string compare leaks how many leading characters matched
+  // through response timing (same class of fix already applied to admin
+  // login's password check).
+  const storedHash = Buffer.from(data.code_hash);
+  const providedHash = Buffer.from(hashCode(phone, code));
+  const matches = storedHash.length === providedHash.length && timingSafeEqual(storedHash, providedHash);
+  if (!matches) {
     await recordFailedAttempt(data.id);
-    return { valid: false };
+    return { valid: false, reason: "wrong_code" };
   }
 
   return { valid: true, otpId: data.id };

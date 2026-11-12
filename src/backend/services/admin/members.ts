@@ -132,11 +132,17 @@ export async function searchMembers(query: string, limit = 8): Promise<MemberSea
   // contains either character, so this never affects a genuine search.
   const q = query.trim().replace(/[,()]/g, "");
   if (!q) return [];
+  // `%` and `_` are ILIKE wildcards (match-anything and match-one-char) —
+  // escaped so a search typed as plain text can't accidentally behave like
+  // a pattern (e.g. searching "_" matching every single-character name).
+  // The %...% wrapping this adds below is the only wildcarding that's
+  // actually intended.
+  const qEscaped = q.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
   const db = getDb();
   const { data, error } = await db
     .from("members")
     .select("id, full_name, membership_number, phone")
-    .or(`full_name.ilike.%${q}%,membership_number.ilike.%${q}%`)
+    .or(`full_name.ilike.%${qEscaped}%,membership_number.ilike.%${qEscaped}%`)
     .order("full_name", { ascending: true })
     .limit(limit);
 

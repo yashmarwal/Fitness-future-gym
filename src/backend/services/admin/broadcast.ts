@@ -4,6 +4,7 @@ import { sendWhatsAppTemplate } from "@/backend/services/whatsapp";
 import { createNotification } from "@/backend/services/memberNotifications";
 import { sendPushToMember } from "@/backend/services/pushNotifications";
 import { mapWithConcurrency } from "@/backend/lib/concurrency";
+import { getIstDateString } from "@/frontend/lib/date";
 import type { BroadcastSegment } from "@/types/admin";
 
 // A broadcast to "all" can mean every active member in the gym — sending
@@ -37,7 +38,7 @@ async function resolveRecipients(segment: BroadcastSegment, memberIds?: string[]
       .select("id, phone, email, full_name")
       .eq("is_active", true)
       .or(HAS_CONTACT_INFO)
-      .lt("fee_due_date", new Date().toISOString().slice(0, 10));
+      .lt("fee_due_date", getIstDateString());
     if (error) throw new Error(error.message);
     return data ?? [];
   }

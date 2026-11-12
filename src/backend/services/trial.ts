@@ -7,6 +7,7 @@ import { sendEmailTemplate } from "@/backend/services/email";
 import { normalizePhone } from "@/backend/lib/phone";
 import { normalizeEmail } from "@/backend/lib/email";
 import { mapWithConcurrency } from "@/backend/lib/concurrency";
+import { getIstDateString, addIstDays } from "@/frontend/lib/date";
 
 const TRIAL_DURATION_DAYS = 2;
 const NOTIFY_CONCURRENCY = 8;
@@ -53,10 +54,8 @@ export async function claimTrial(input: {
   if (existing) return { status: "already_claimed" };
 
   const trialCode = generateTrialCode();
-  const startsAt = new Date();
-  const endsAt = new Date();
-  endsAt.setDate(endsAt.getDate() + TRIAL_DURATION_DAYS);
-  const endsAtStr = endsAt.toISOString().slice(0, 10);
+  const startsAtStr = getIstDateString();
+  const endsAtStr = addIstDays(startsAtStr, TRIAL_DURATION_DAYS);
 
   const { error: insertError } = await db.from("trial_registrations").insert({
     full_name: input.fullName,
@@ -64,7 +63,7 @@ export async function claimTrial(input: {
     email,
     shift: input.shift,
     trial_code: trialCode,
-    starts_at: startsAt.toISOString().slice(0, 10),
+    starts_at: startsAtStr,
     ends_at: endsAtStr,
   });
   if (insertError) throw new Error(`Failed to save trial claim: ${insertError.message}`);
@@ -103,7 +102,7 @@ export async function claimTrial(input: {
 // Daily cron: nudge anyone whose trial window has ended to convert, once.
 export async function runTrialConversionReminder(): Promise<{ sent: number }> {
   const db = getDb();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getIstDateString();
 
   const { data: trials, error } = await db
     .from("trial_registrations")

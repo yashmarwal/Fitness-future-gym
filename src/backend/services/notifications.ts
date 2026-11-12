@@ -5,6 +5,7 @@ import { sendEmailTemplate } from "@/backend/services/email";
 import { createNotification } from "@/backend/services/memberNotifications";
 import { sendPushToMember } from "@/backend/services/pushNotifications";
 import { mapWithConcurrency } from "@/backend/lib/concurrency";
+import { getIstDateString, addIstDays } from "@/frontend/lib/date";
 
 const FEE_REMINDER_WINDOW_DAYS = 3;
 
@@ -59,16 +60,16 @@ export async function runBirthdayCheck(): Promise<{ sent: number }> {
 
 export async function runFeeReminderCheck(): Promise<{ sent: number }> {
   const db = getDb();
-  const windowEnd = new Date();
-  windowEnd.setDate(windowEnd.getDate() + FEE_REMINDER_WINDOW_DAYS);
+  const today = getIstDateString();
+  const windowEnd = addIstDays(today, FEE_REMINDER_WINDOW_DAYS);
 
   const { data: members, error } = await db
     .from("members")
     .select("id, phone, email, full_name, fee_due_date")
     .eq("is_active", true)
     .not("fee_due_date", "is", null)
-    .lte("fee_due_date", windowEnd.toISOString().slice(0, 10))
-    .gte("fee_due_date", new Date().toISOString().slice(0, 10));
+    .lte("fee_due_date", windowEnd)
+    .gte("fee_due_date", today);
 
   if (error) throw new Error(`Failed to load members: ${error.message}`);
 

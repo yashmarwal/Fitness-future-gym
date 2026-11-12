@@ -13,8 +13,12 @@ export async function POST(request: Request) {
 
   const body = await request.json().catch(() => null);
   const amount = Number(body?.amount);
-  if (!body?.memberId || !amount) {
-    return NextResponse.json({ status: "error", message: "Member and amount are required." }, { status: 400 });
+  // Truthy alone let through negative/NaN/absurd values (`!amount` is false
+  // for -500) — a real fee is a positive, finite number with a sane upper
+  // bound (no legitimate gym fee is anywhere near this).
+  const MAX_FEE_AMOUNT = 1_000_000;
+  if (!body?.memberId || !Number.isFinite(amount) || amount <= 0 || amount > MAX_FEE_AMOUNT) {
+    return NextResponse.json({ status: "error", message: "Member and a valid amount are required." }, { status: 400 });
   }
 
   const method = body.method === "cash" || body.method === "upi" ? body.method : "manual";

@@ -204,6 +204,18 @@ create extension if not exists pgcrypto;
 --     unique (member_id, badge_id)
 --   );
 --   create index if not exists member_badges_member_id_idx on member_badges (member_id);
+--
+-- Also run this — a typed companion to frozen_reason (see admin/feeAbuse.ts
+-- blockMember/liftAutomaticFeeBlock). frozen_reason was always free text
+-- meant for a human to read; liftAutomaticFeeBlock used to recover "was
+-- this an automatic fee block" by regex-matching that generated sentence,
+-- which would silently break the moment anyone reworded it. This column is
+-- set alongside frozen_reason going forward and read first wherever that
+-- used to require parsing the text — the regex path still exists as a
+-- fallback for members blocked before this migration runs, or on a
+-- database that hasn't run it yet.
+--
+--   alter table members add column if not exists frozen_reason_code text;
 
 -- ── Members ─────────────────────────────────────────────────────────────
 
@@ -226,6 +238,10 @@ create table if not exists members (
   -- has been overdue 5+ days — see admin/feeAbuse.ts.
   is_frozen boolean not null default false,
   frozen_reason text,
+  -- Typed companion to frozen_reason — 'fee_overdue' | 'never_billed' |
+  -- 'inactive' for an automatic block, null for a manual one or when it
+  -- wasn't recorded (see the migration note near the top of this file).
+  frozen_reason_code text,
   frozen_at timestamptz,
   -- Set by unblockMember; the automatic block rules measure their grace
   -- window from this — see the migration note near the top of this file.

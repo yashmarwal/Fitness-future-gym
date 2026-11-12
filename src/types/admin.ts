@@ -51,13 +51,18 @@ export type AttendanceRow = {
   checkedInAt: string;
 };
 
+// 'pending_confirmation' is reserved for a future online/gateway payment
+// flow — every payment recorded today (recordManualPayment) is 'paid'
+// immediately, there's no current code path that writes the other value.
+export type FeePaymentStatus = "paid" | "pending_confirmation";
+
 export type FeePaymentRow = {
   id: string;
   memberName: string;
   membershipNumber: string;
   amount: number;
   method: string;
-  status: string;
+  status: FeePaymentStatus;
   paidAt: string | null;
   createdAt: string;
 };
@@ -71,6 +76,11 @@ export type AlertMember = {
   detail: string;
 };
 
+// 'converted' and 'expired' are reserved for when a trial's outcome gets
+// tracked after the fact — today only 'active' is ever written; nothing
+// currently moves a row to the other two values.
+export type TrialStatus = "active" | "converted" | "expired";
+
 export type TrialRegistration = {
   id: string;
   fullName: string;
@@ -78,7 +88,7 @@ export type TrialRegistration = {
   email: string;
   shift: string;
   trialCode: string;
-  status: string;
+  status: TrialStatus;
   startsAt: string;
   endsAt: string;
   createdAt: string;

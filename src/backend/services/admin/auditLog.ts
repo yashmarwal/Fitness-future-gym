@@ -5,7 +5,11 @@ const AUDIT_LOG_RETENTION_DAYS = 30;
 
 export async function recordAuditLog(adminId: string, action: string, details?: Record<string, unknown>): Promise<void> {
   const db = getDb();
-  await db.from("audit_log").insert({ admin_id: adminId, action, details: details ?? null });
+  const { error } = await db.from("audit_log").insert({ admin_id: adminId, action, details: details ?? null });
+  // Logged, not thrown — an audit-trail write failing must never fail (or
+  // even just visibly error) the admin action it's recording, but a failure
+  // here used to vanish completely with no trace anywhere.
+  if (error) console.error("[audit-log] failed to record entry:", error.message);
 }
 
 // Unbounded growth here was a real storage-cost risk — every admin action
