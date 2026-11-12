@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import WhatsAppIcon from "@/frontend/components/icons/WhatsAppIcon";
 import InstagramIcon from "@/frontend/components/icons/InstagramIcon";
+import PhaselineCredit from "@/frontend/components/PhaselineCredit";
 import { INSTAGRAM_GYM, INSTAGRAM_VAIBHAV, INSTAGRAM_HRITIK } from "@/frontend/lib/siteConfig";
 
 export default function SiteFooter() {
@@ -140,20 +141,7 @@ export default function SiteFooter() {
               Powerlifting • Bodybuilding • Conditioning
             </span>
           </div>
-        </div>
-
-        <div className="mt-space-sm pt-space-sm border-t border-surface-variant/20 flex justify-center">
-          <p className="font-body-sm text-body-sm text-tertiary-fixed-dim">
-            Developed by{" "}
-            <a
-              href="https://wa.me/918595475007?text=Hello%2C%20I%E2%80%99m%20interested%20in%20developing%20a%20website."
-              target="_blank"
-              rel="noreferrer"
-              className="text-primary-container hover:underline"
-            >
-              Yash Marwal
-            </a>
-          </p>
+          <PhaselineCredit />
         </div>
       </div>
     </footer>
