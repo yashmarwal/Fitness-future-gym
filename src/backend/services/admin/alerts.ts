@@ -4,7 +4,10 @@ import type { AlertMember } from "@/types/admin";
 import { getIstDateString, addIstDays } from "@/frontend/lib/date";
 
 const RECENT_MISS_DAYS = 3;
-const INACTIVE_DAYS = 120;
+// Exported so admin/inactiveMemberCleanup.ts measures "inactive" by the
+// exact same rule as this page's own "Inactive 4+ Months" alert — no second,
+// driftable copy of the threshold.
+export const INACTIVE_DAYS = 120;
 const TRIAL_DAYS = 2;
 const UPCOMING_DUE_DAYS = 3;
 const UPCOMING_BIRTHDAY_DAYS = 7;
@@ -12,7 +15,8 @@ const UPCOMING_BIRTHDAY_DAYS = 7;
 // Plain UTC-based "N days ago" — fine against timestamptz columns
 // (last_checked_in_at/checked_in_at), since those compare absolute instants
 // and a timezone offset on the cutoff itself doesn't change what it means.
-function daysAgo(days: number): string {
+// Exported for the same reason as INACTIVE_DAYS above.
+export function daysAgo(days: number): string {
   const d = new Date();
   d.setDate(d.getDate() - days);
   return d.toISOString();

@@ -26,6 +26,7 @@ export type EmailTemplate =
   | "trial_reminder"
   | "account_blocked"
   | "account_unblocked"
+  | "account_deletion_warning"
   | "daily_summary"
   | "weekly_summary"
   | "payment_receipt"
@@ -430,6 +431,21 @@ function buildEmail(template: EmailTemplate, params: string[]): { subject: strin
             heading("Access Restored") +
             paragraph(`Hi ${escapeHtml(name)}, your membership is back in good standing — check-in and dashboard access are restored.`) +
             paragraph("See you on the floor!"),
+        }),
+      };
+    }
+    case "account_deletion_warning": {
+      const [name] = params;
+      return {
+        subject: "Fitness Future Gym — Your Account Will Be Deleted in 48 Hours",
+        html: wrapEmail({
+          preheader: "No check-in in over 4 months — your account will be permanently deleted in 48 hours.",
+          bodyHtml:
+            heading("Your Account Is Scheduled For Deletion") +
+            paragraph(
+              `Hi ${escapeHtml(name)}, we haven't seen you at the gym in over 4 months, so your membership account — profile, attendance history, and fee records — is scheduled to be permanently deleted in <strong>48 hours</strong>.`
+            ) +
+            paragraph("If you'd like to keep your account, just check in at the gym or contact the front desk before then. No action needed if you're happy to let it go."),
         }),
       };
     }

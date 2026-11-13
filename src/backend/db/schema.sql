@@ -217,6 +217,15 @@ create extension if not exists pgcrypto;
 --
 --   alter table members add column if not exists frozen_reason_code text;
 
+-- Also run this — tracks the one-time "your account is inactive and will
+-- be deleted" warning sent to a member inactive 4+ months (see
+-- admin/inactiveMemberCleanup.ts). Null means no warning sent yet (or this
+-- migration hasn't run); set the moment a warning goes out, cleared if the
+-- member turns out to have checked in since. A nightly sweep deletes
+-- anyone still set here 48+ hours later who's still genuinely inactive.
+--
+--   alter table members add column if not exists deletion_warned_at timestamptz;
+
 -- ── Members ─────────────────────────────────────────────────────────────
 
 create table if not exists members (
@@ -246,6 +255,10 @@ create table if not exists members (
   -- Set by unblockMember; the automatic block rules measure their grace
   -- window from this — see the migration note near the top of this file.
   unblocked_at timestamptz,
+  -- Set the moment the "inactive 4+ months, account will be deleted"
+  -- warning is sent — see the migration note near the top of this file and
+  -- admin/inactiveMemberCleanup.ts.
+  deletion_warned_at timestamptz,
   -- Internal, staff-only — never shown to the member. Edited from the
   -- admin member profile page (admin/members/[id]).
   notes text,

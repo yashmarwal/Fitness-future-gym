@@ -22,6 +22,10 @@ import { getDb } from "@/backend/db/client";
 // needs its own template created + approved in Meta Business Manager with a
 // Document header component before it'll do anything; until then sends just
 // fail (caught, logged "failed") with zero effect on the existing flows.
+// account_deletion_warning is the same situation — a brand new template
+// name that needs creating + approving in Meta Business Manager before it
+// actually delivers (see admin/inactiveMemberCleanup.ts); until then it
+// fails the same safe way.
 export type WhatsAppTemplate =
   | "otp"
   | "fee_reminder"
@@ -34,7 +38,8 @@ export type WhatsAppTemplate =
   | "trial_pass"
   | "trial_reminder"
   | "account_blocked"
-  | "account_unblocked";
+  | "account_unblocked"
+  | "account_deletion_warning";
 
 const TEMPLATE_NAME_ENV: Record<WhatsAppTemplate, string> = {
   otp: "WHATSAPP_TEMPLATE_OTP",
@@ -49,6 +54,7 @@ const TEMPLATE_NAME_ENV: Record<WhatsAppTemplate, string> = {
   trial_reminder: "WHATSAPP_TEMPLATE_TRIAL_REMINDER",
   account_blocked: "WHATSAPP_TEMPLATE_ACCOUNT_BLOCKED",
   account_unblocked: "WHATSAPP_TEMPLATE_ACCOUNT_UNBLOCKED",
+  account_deletion_warning: "WHATSAPP_TEMPLATE_ACCOUNT_DELETION_WARNING",
 };
 
 const TEMPLATE_NAME_DEFAULT: Record<WhatsAppTemplate, string> = {
@@ -64,6 +70,7 @@ const TEMPLATE_NAME_DEFAULT: Record<WhatsAppTemplate, string> = {
   trial_reminder: "ff_trial_reminder",
   account_blocked: "ff_account_blocked",
   account_unblocked: "ff_account_unblocked",
+  account_deletion_warning: "ff_account_deletion_warning",
 };
 
 function isConfigured() {

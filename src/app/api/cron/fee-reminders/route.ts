@@ -5,9 +5,10 @@ import {
   autoBlockInactiveMembers,
   autoBlockNeverBilledMembers,
 } from "@/backend/services/admin/feeAbuse";
+import { warnInactiveMembersPendingDeletion, deleteLongInactiveMembers } from "@/backend/services/admin/inactiveMemberCleanup";
 import { verifyCronRequest } from "@/backend/lib/cronAuth";
 
-// Four concurrency-limited sweeps running in parallel (see the Promise.all
+// Six concurrency-limited sweeps running in parallel (see the Promise.all
 // below) — matches the headroom already given to daily-summary/weekly-summary.
 export const maxDuration = 60;
 
@@ -15,18 +16,22 @@ export async function GET(request: Request) {
   const unauthorized = verifyCronRequest(request);
   if (unauthorized) return unauthorized;
 
-  // allSettled, not all — these four sweeps are independent (a different
-  // member population each), so one throwing (e.g. a transient DB error)
-  // must not also discard whichever of the other three already finished
-  // successfully.
-  const [reminders, overdue, inactive, neverBilled] = await Promise.allSettled([
+  // allSettled, not all — these sweeps are independent (a different member
+  // population each), so one throwing (e.g. a transient DB error) must not
+  // also discard whichever of the others already finished successfully.
+  // deleteLongInactiveMembers runs in the same batch as (not after) the warn
+  // step — it only ever acts on members warned on a PRIOR day (48h grace),
+  // so it has no ordering dependency on today's warn step.
+  const [reminders, overdue, inactive, neverBilled, warned, deletedInactive] = await Promise.allSettled([
     runFeeReminderCheck(),
     autoBlockOverdueMembers(),
     autoBlockInactiveMembers(),
     autoBlockNeverBilledMembers(),
+    warnInactiveMembersPendingDeletion(),
+    deleteLongInactiveMembers(),
   ]);
 
-  const failures = [reminders, overdue, inactive, neverBilled]
+  const failures = [reminders, overdue, inactive, neverBilled, warned, deletedInactive]
     .filter((r) => r.status === "rejected")
     .map((r) => (r as PromiseRejectedResult).reason);
   if (failures.length > 0) {
@@ -39,5 +44,7 @@ export async function GET(request: Request) {
     blockedOverdue: overdue.status === "fulfilled" ? overdue.value.blocked : null,
     blockedInactive: inactive.status === "fulfilled" ? inactive.value.blocked : null,
     blockedNeverBilled: neverBilled.status === "fulfilled" ? neverBilled.value.blocked : null,
+    warnedPendingDeletion: warned.status === "fulfilled" ? warned.value.warned : null,
+    deletedInactive: deletedInactive.status === "fulfilled" ? deletedInactive.value.deleted : null,
   });
 }

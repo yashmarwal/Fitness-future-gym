@@ -1,7 +1,13 @@
 import "server-only";
 import { getDb } from "@/backend/db/client";
 
-export type MemberNotificationType = "broadcast" | "fee_reminder" | "account_blocked" | "account_unblocked" | "badge_earned";
+export type MemberNotificationType =
+  | "broadcast"
+  | "fee_reminder"
+  | "account_blocked"
+  | "account_unblocked"
+  | "badge_earned"
+  | "account_deletion_warning";
 
 export type MemberNotification = {
   id: string;

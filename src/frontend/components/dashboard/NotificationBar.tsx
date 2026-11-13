@@ -12,6 +12,7 @@ const TYPE_ICON: Record<Notification["type"], string> = {
   account_blocked: "lock",
   account_unblocked: "lock_open",
   badge_earned: "military_tech",
+  account_deletion_warning: "person_remove",
 };
 
 // initialNotifications comes from the server render (dashboard/settings/
