@@ -7,7 +7,7 @@ import NewJoineesCard from "@/frontend/components/admin/NewJoineesCard";
 import AiInsightsCard from "@/frontend/components/admin/AiInsightsCard";
 import DailyWarningPopup, { type DailyWarning } from "@/frontend/components/admin/DailyWarningPopup";
 import { GLASS_SHADOW } from "@/frontend/lib/glass";
-import { listUnpaidActiveMembers, listBlockedMembers } from "@/backend/services/admin/feeAbuse";
+import { listUnpaidActiveMembers, listBlockedMembers, previewUpcomingAutoBlocks } from "@/backend/services/admin/feeAbuse";
 import { getAdminInsights } from "@/backend/services/admin/insights";
 import {
   listOverdueFeeMembers,
@@ -34,6 +34,7 @@ export default async function AdminOverviewPage() {
     blocked,
     yearlyRevenue,
     newJoinees,
+    upcomingBlocks,
   ] = await Promise.all([
     countTodaysCheckIns(),
     sumPaidThisMonth(),
@@ -49,12 +50,10 @@ export default async function AdminOverviewPage() {
     listBlockedMembers(),
     getRevenueLast12Months(),
     listNewJoineesThisMonth(),
+    previewUpcomingAutoBlocks(),
   ]);
 
-  // Sequential, not folded into the Promise.all above — it reuses
-  // yearlyRevenue/newJoinees (see insights.ts), which only exist once that
-  // batch has actually resolved.
-  const insights = await getAdminInsights(yearlyRevenue, newJoinees);
+  const insights = getAdminInsights(yearlyRevenue, newJoinees, upcomingBlocks);
 
   const activeCount = members.filter((m) => m.isActive).length;
 

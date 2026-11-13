@@ -1,5 +1,5 @@
 import "server-only";
-import { previewUpcomingAutoBlocks } from "@/backend/services/admin/feeAbuse";
+import type { UpcomingAutoBlock } from "@/backend/services/admin/feeAbuse";
 import type { MonthlyRevenue } from "@/backend/services/admin/feesAdmin";
 import type { AdminMember } from "@/types/admin";
 
@@ -13,16 +13,16 @@ export type AdminInsight = { icon: string; text: string; tone: "warn" | "info" |
 // to go looking for — not because a model is actually involved. Only
 // ever reads already-built functions, never writes anything.
 //
-// Revenue/newJoinees come in as params, already fetched by the Overview
-// page for its own Revenue/New Joinees cards — refetching them here too
-// would just be the same two queries running twice on every page load.
-// previewUpcomingAutoBlocks is the one genuinely new query this adds.
-export async function getAdminInsights(
+// Revenue/newJoinees/upcomingBlocks all come in as params, already fetched
+// by the Overview page's own Promise.all — this function is now pure so
+// that query runs alongside the rest of the batch instead of starting only
+// after it resolves (that second sequential wave was the page's one real
+// extra round trip).
+export function getAdminInsights(
   revenue: { months: MonthlyRevenue[] },
-  newJoinees: AdminMember[]
-): Promise<AdminInsight[]> {
-  const upcomingBlocks = await previewUpcomingAutoBlocks();
-
+  newJoinees: AdminMember[],
+  upcomingBlocks: UpcomingAutoBlock[]
+): AdminInsight[] {
   const insights: AdminInsight[] = [];
 
   if (upcomingBlocks.length > 0) {
