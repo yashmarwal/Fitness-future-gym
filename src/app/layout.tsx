@@ -112,6 +112,20 @@ const jsonLd = {
         opens: h.opens,
         closes: h.closes,
       })),
+      // Named localities within the real ~10km service radius (SEO/GEO audit,
+      // 2026-12) — no lat/long here since the gym's Google Maps link doesn't
+      // resolve to decodable coordinates; add a `geo` field only if real
+      // coordinates are confirmed directly off the Maps pin.
+      areaServed: [
+        "Nangloi",
+        "Nangloi Jat",
+        "Rao Vihar",
+        "Nihal Vihar",
+        "Ranhola",
+        "Mundka",
+        "Peeragarhi",
+        "Paschim Vihar",
+      ].map((name) => ({ "@type": "Place", name })),
       sameAs: [INSTAGRAM_GYM],
     },
     {
