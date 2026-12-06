@@ -103,12 +103,12 @@ export default function PrivacyPolicyPage() {
             data it needs to perform its specific function on our behalf:
           </P>
           <Ul>
-            <li><strong className="text-on-surface">Supabase</strong> — our database and authentication provider, which stores your account, attendance, fee, and activity records.</li>
-            <li><strong className="text-on-surface">Vercel</strong> — our website hosting provider.</li>
-            <li><strong className="text-on-surface">Resend</strong> — our email delivery provider, used to send receipts, reminders, and account notices.</li>
-            <li><strong className="text-on-surface">Meta / WhatsApp Business Platform</strong> — used to deliver WhatsApp messages (reminders, receipts, membership cards) to the number you provide.</li>
-            <li><strong className="text-on-surface">Web3Forms</strong> — processes the &quot;Direct Inquiry&quot; form on our Location page and forwards it to our email inbox. If you use that form, your name, phone number, and message pass through this third-party service.</li>
-            <li><strong className="text-on-surface">Google (Fonts &amp; Maps)</strong> — our website loads typefaces from Google Fonts and, on our Location page, an embedded Google Map. Loading these can expose your IP address and browser information to Google. See our{" "}
+            <li><strong className="text-on-surface">Database &amp; account-authentication service</strong> — stores your account, attendance, fee, and activity records on secure infrastructure.</li>
+            <li><strong className="text-on-surface">Website hosting provider</strong> — serves our website and app to your browser.</li>
+            <li><strong className="text-on-surface">Email delivery service</strong> — used to send receipts, reminders, and account notices.</li>
+            <li><strong className="text-on-surface">WhatsApp</strong> — used to deliver WhatsApp messages (reminders, receipts, membership cards) to the number you provide.</li>
+            <li><strong className="text-on-surface">Third-party form-processing service</strong> — processes the &quot;Direct Inquiry&quot; form on our Location page and forwards it to our email inbox. If you use that form, your name, phone number, and message pass through this service.</li>
+            <li><strong className="text-on-surface">Third-party font &amp; map services</strong> — our website loads its typefaces from a third-party font service and, on our Location page, an embedded map from a third-party map service. Loading either of these can expose your IP address and browser information to that provider. See our{" "}
               <Link href="/cookies-policy" className="text-primary-container hover:underline">Cookies Policy</Link>{" "}
               for how we handle this.
             </li>

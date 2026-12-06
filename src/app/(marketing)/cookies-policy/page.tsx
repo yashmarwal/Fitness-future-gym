@@ -92,17 +92,17 @@ export default function CookiesPolicyPage() {
               </thead>
               <tbody className="divide-y divide-surface-variant/30 font-body text-sm text-tertiary">
                 <tr>
-                  <td className="px-4 py-3 align-top text-on-surface">Google Fonts</td>
-                  <td className="px-4 py-3 align-top">Delivers the site&apos;s typefaces.</td>
+                  <td className="px-4 py-3 align-top text-on-surface">Third-party font service</td>
+                  <td className="px-4 py-3 align-top">Delivers the site&apos;s typefaces. Loading it can expose your IP address and browser information to that provider.</td>
                   <td className="px-4 py-3 align-top">On every page load (site cannot render its intended design without it).</td>
                 </tr>
                 <tr>
-                  <td className="px-4 py-3 align-top text-on-surface">Google Maps</td>
-                  <td className="px-4 py-3 align-top">Shows an embedded map of our location.</td>
+                  <td className="px-4 py-3 align-top text-on-surface">Third-party map service</td>
+                  <td className="px-4 py-3 align-top">Shows an embedded map of our location. Loading it can expose your IP address and browser information to that provider.</td>
                   <td className="px-4 py-3 align-top">Only after you choose to load the map on our Location page — it is not loaded automatically.</td>
                 </tr>
                 <tr>
-                  <td className="px-4 py-3 align-top text-on-surface">Web3Forms</td>
+                  <td className="px-4 py-3 align-top text-on-surface">Third-party contact-form service</td>
                   <td className="px-4 py-3 align-top">Delivers the &quot;Direct Inquiry&quot; contact form to our inbox.</td>
                   <td className="px-4 py-3 align-top">Only when you submit that form.</td>
                 </tr>
@@ -123,7 +123,7 @@ export default function CookiesPolicyPage() {
             When you first visit, a banner lets you Accept All, Reject Non-Essential, or Customize your choice by
             category. You can change your mind at any time by clearing your browser&apos;s site data for{" "}
             {SITE_URL.replace("https://", "")}, which resets the banner. You can also control cookies directly
-            through your browser&apos;s settings, and block the embedded Google Map from loading by simply not
+            through your browser&apos;s settings, and block the embedded map from loading by simply not
             tapping to load it on the Location page.
           </P>
 
