@@ -62,6 +62,13 @@ const HEAVY_REP_THRESHOLD = 6; // reps at/below this = "strength" effort tier
 const MET_HEAVY = 6.0; // Compendium: free-weight/power-lifting/body-building, vigorous effort
 const MET_STANDARD = 3.5; // Compendium: resistance training, multiple exercises, 8-15 reps, moderate effort
 
+// ponytail: one blended MET for every duration-logged exercise (cycling,
+// running, plank holds, team sports…) rather than a per-activity table —
+// Compendium's own "moderate-to-vigorous general cardio" band. Good enough
+// for an estimate shown next to a kcal number that's never wearable-measured
+// anyway; split by activity if someone actually asks for per-sport accuracy.
+const MET_DURATION_CARDIO = 6.0;
+
 const REST_SECONDS_HEAVY = 180; // NSCA strength/power rest guidance: 2-5 min
 const REST_SECONDS_STANDARD = 60; // NSCA hypertrophy rest guidance: 30-90s
 
@@ -71,7 +78,7 @@ const REST_SECONDS_STANDARD = 60; // NSCA hypertrophy rest guidance: 30-90s
 // one long session.
 const SESSION_SPAN_CAP_SECONDS = 3 * 60 * 60;
 
-export type LoggedSetInput = { sets: number; reps: number };
+export type LoggedSetInput = { sets: number; reps: number; durationMinutes?: number | null };
 export type LoggedSessionEntry = LoggedSetInput & { loggedAt: string };
 
 function metFor(entry: LoggedSetInput): number {
@@ -85,6 +92,20 @@ function modeledEntrySeconds(entry: LoggedSetInput): number {
   return workSeconds + Math.max(0, entry.sets - 1) * restSeconds;
 }
 
+function isDurationEntry(entry: LoggedSetInput): boolean {
+  return entry.durationMinutes != null && entry.durationMinutes > 0;
+}
+
+/**
+ * Calories for a duration-type exercise (cycling, running, a plank hold…) —
+ * no sets/reps to model, just MET x body weight x real elapsed time. Returns
+ * 0 for invalid/empty input.
+ */
+export function estimateDurationCalories(input: { durationMinutes: number; memberWeightKg: number }): number {
+  if (!(input.durationMinutes > 0) || !(input.memberWeightKg > 0)) return 0;
+  return Math.round(MET_DURATION_CARDIO * input.memberWeightKg * (input.durationMinutes / 60));
+}
+
 /**
  * Calories for ONE set being filled into the log form, before it's
  * submitted — no session to measure a real span from yet, so this is the
@@ -92,6 +113,9 @@ function modeledEntrySeconds(entry: LoggedSetInput): number {
  */
 export function estimateSetCalories(input: LoggedSetInput & { memberWeightKg: number }): number {
   const { memberWeightKg } = input;
+  if (isDurationEntry(input)) {
+    return estimateDurationCalories({ durationMinutes: input.durationMinutes as number, memberWeightKg });
+  }
   if (!(input.sets > 0) || !(input.reps > 0) || !(memberWeightKg > 0)) return 0;
   return Math.round(metFor(input) * memberWeightKg * (modeledEntrySeconds(input) / 3600));
 }
@@ -116,34 +140,48 @@ export function estimateSessionCalories(
     return { totalKcal: 0, perEntryKcal };
   }
 
-  const valid = entries
-    .map((entry, index) => ({ entry, index, weight: modeledEntrySeconds(entry) }))
-    .filter(({ entry }) => entry.sets > 0 && entry.reps > 0);
-  const totalWeight = valid.reduce((sum, v) => sum + v.weight, 0);
-  if (valid.length === 0 || totalWeight <= 0) {
-    return { totalKcal: 0, perEntryKcal };
+  // Duration entries (cycling, running, a plank hold…) already carry a real
+  // elapsed time, so each is costed on its own via estimateDurationCalories
+  // and added straight into the total — the modeled-span/blended-MET
+  // weighting below exists only to cover for sets/reps entries having no
+  // real duration of their own, which doesn't apply here.
+  let durationKcal = 0;
+  const repsEntries: { entry: LoggedSessionEntry; index: number; weight: number }[] = [];
+  entries.forEach((entry, index) => {
+    if (isDurationEntry(entry)) {
+      const kcal = estimateDurationCalories({ durationMinutes: entry.durationMinutes as number, memberWeightKg });
+      perEntryKcal[index] = kcal;
+      durationKcal += kcal;
+    } else if (entry.sets > 0 && entry.reps > 0) {
+      repsEntries.push({ entry, index, weight: modeledEntrySeconds(entry) });
+    }
+  });
+
+  const totalWeight = repsEntries.reduce((sum, v) => sum + v.weight, 0);
+  if (repsEntries.length === 0 || totalWeight <= 0) {
+    return { totalKcal: Math.round(durationKcal), perEntryKcal };
   }
 
-  if (valid.length === 1) {
-    const only = valid[0];
+  if (repsEntries.length === 1) {
+    const only = repsEntries[0];
     const kcal = estimateSetCalories({ ...only.entry, memberWeightKg });
     perEntryKcal[only.index] = kcal;
-    return { totalKcal: kcal, perEntryKcal };
+    return { totalKcal: Math.round(durationKcal + kcal), perEntryKcal };
   }
 
-  const avgMet = valid.reduce((sum, v) => sum + metFor(v.entry) * v.weight, 0) / totalWeight;
+  const avgMet = repsEntries.reduce((sum, v) => sum + metFor(v.entry) * v.weight, 0) / totalWeight;
 
-  const times = valid.map((v) => new Date(v.entry.loggedAt).getTime());
+  const times = repsEntries.map((v) => new Date(v.entry.loggedAt).getTime());
   const spanSeconds = (Math.max(...times) - Math.min(...times)) / 1000;
   // Floor at the modeled total so a batch-logged session (everything entered
   // within seconds of each other, after the fact) doesn't collapse toward zero.
   const sessionSeconds = Math.min(SESSION_SPAN_CAP_SECONDS, Math.max(totalWeight, spanSeconds));
 
-  const totalKcal = avgMet * memberWeightKg * (sessionSeconds / 3600);
+  const repsKcal = avgMet * memberWeightKg * (sessionSeconds / 3600);
 
-  for (const v of valid) {
-    perEntryKcal[v.index] = Math.round(totalKcal * (v.weight / totalWeight));
+  for (const v of repsEntries) {
+    perEntryKcal[v.index] = Math.round(repsKcal * (v.weight / totalWeight));
   }
 
-  return { totalKcal: Math.round(totalKcal), perEntryKcal };
+  return { totalKcal: Math.round(durationKcal + repsKcal), perEntryKcal };
 }

@@ -226,6 +226,19 @@ create extension if not exists pgcrypto;
 --
 --   alter table members add column if not exists deletion_warned_at timestamptz;
 
+-- Also run this — duration-based workout logging (see exerciseLogType in
+-- exerciseLibrary.ts, workouts.ts). Cardio machines/sessions and static
+-- holds (cycling, running, plank, wall sit…) can't honestly be logged as
+-- sets x reps, so those now log an elapsed time instead; sets/reps stay
+-- not-null and get a 1/0 placeholder for these entries (kept simple on
+-- purpose — a real nullability change on a live table's existing columns
+-- isn't needed just to add a second, optional way to log a set). Without
+-- this migration those entries still save (logWorkout degrades gracefully,
+-- same as every other isMissingColumnError case), just without the actual
+-- duration recorded.
+--
+--   alter table workout_logs add column if not exists duration_minutes integer;
+
 -- ── Members ─────────────────────────────────────────────────────────────
 
 create table if not exists members (
@@ -419,6 +432,11 @@ create table if not exists workout_logs (
   sets integer not null,
   reps integer not null,
   weight_kg numeric(6, 2),
+  -- Set for duration-type exercises (see exerciseLogType in
+  -- exerciseLibrary.ts) instead of a real sets/reps count; sets/reps still
+  -- get a 1/0 placeholder for those rows so the not-null constraints above
+  -- don't need to change.
+  duration_minutes integer,
   logged_at timestamptz not null default now()
 );
 

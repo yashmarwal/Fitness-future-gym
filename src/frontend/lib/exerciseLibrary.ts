@@ -39,9 +39,15 @@ export type ExerciseEntry = {
   name: string;
   category: ExerciseCategory;
   aliases?: string[];
+  // Set only for exercises genuinely incompatible with "N sets x M reps" —
+  // cardio machines/sessions measured by elapsed time, and static holds with
+  // no countable rep (Plank, Wall Sit, Dead Hang…). Undefined means the
+  // common case: logged by sets/reps/weight, same as before. See
+  // exerciseLogType below.
+  logType?: "duration";
 };
 
-type Row = [name: string, category: ExerciseCategory, aliases?: string[]];
+type Row = [name: string, category: ExerciseCategory, aliases?: string[], logType?: "duration"];
 
 const ROWS: Row[] = [
   // ───────────── Chest ─────────────
@@ -111,9 +117,9 @@ const ROWS: Row[] = [
   ["Good Morning", "Back", ["good mornings", "gm", "barbell good morning"]],
   ["Hyperextension", "Back", ["hyperextensions", "back extension", "back extensions", "roman chair extension", "hyper extension", "roman chair back extension"]],
   ["Reverse Hyperextension", "Back", ["reverse hyper", "reverse hypers", "reverse back extension"]],
-  ["Superman Hold", "Back", ["superman", "superman exercise", "back raise", "back raises", "lying back extension"]],
+  ["Superman Hold", "Back", ["superman", "superman exercise", "back raise", "back raises", "lying back extension"], "duration"],
   ["Muscle-Up", "Back", ["muscle up", "muscle ups", "bar muscle up", "ring muscle up"]],
-  ["Dead Hang", "Back", ["bar hang", "passive hang", "hang from bar", "hanging hold", "active hang"]],
+  ["Dead Hang", "Back", ["bar hang", "passive hang", "hang from bar", "hanging hold", "active hang"], "duration"],
   ["Scapular Pull-Ups", "Back", ["scap pull up", "scapular pullups", "scap pullups"]],
   ["Rope Climb", "Back", ["rope climbing", "climbing rope", "rope climbs", "rassa chadhna"]],
   ["Back Workout (General)", "Back", ["back", "back day", "back workout", "back exercise", "back exercises", "peeth", "pith", "peeth ki exercise"]],
@@ -138,7 +144,7 @@ const ROWS: Row[] = [
   ["Landmine Shoulder Press", "Shoulders", ["landmine overhead press", "landmine single arm press"]],
   ["Pike Push-Ups", "Shoulders", ["pike pushup", "pike push up", "shoulder push up", "shoulder pushup"]],
   ["Handstand Push-Ups", "Shoulders", ["hspu", "handstand pushup", "handstand push up", "wall handstand push up", "wall hspu"]],
-  ["Handstand Hold", "Shoulders", ["wall handstand", "handstand", "handstand practice", "handstand walk"]],
+  ["Handstand Hold", "Shoulders", ["wall handstand", "handstand", "handstand practice", "handstand walk"], "duration"],
   ["Cuban Press", "Shoulders", ["cuban rotation", "cuban presses"]],
   ["Y-Raise", "Shoulders", ["y raise", "prone y raise", "incline y raise", "y raises"]],
   ["Neck Curl", "Shoulders", ["neck flexion", "neck exercise", "neck training", "neck workout", "gardan", "gardan ki exercise", "neck harness"]],
@@ -185,7 +191,7 @@ const ROWS: Row[] = [
   ["Tibialis Raise", "Legs", ["tib raise", "tibialis raises", "shin raise", "toe raises"]],
   ["Box Jump", "Legs", ["box jumps", "box jumping", "plyo box jump"]],
   ["Jump Squats", "Legs", ["squat jump", "jumping squat", "squat jumps", "jump squat", "jumping squats"]],
-  ["Wall Sit", "Legs", ["wall sits", "wall squat", "wall squat hold", "chair pose wall"]],
+  ["Wall Sit", "Legs", ["wall sits", "wall squat", "wall squat hold", "chair pose wall"], "duration"],
   ["Sissy Squat", "Legs", ["sissy squats", "sissy"]],
   ["Pistol Squat", "Legs", ["single leg squat", "pistol squats", "one leg squat", "pistols"]],
   ["Sumo Squat", "Legs", ["sumo squats", "plie squat", "wide stance squat", "dumbbell sumo squat"]],
@@ -235,11 +241,11 @@ const ROWS: Row[] = [
   ["Arm Workout (General)", "Arms", ["arms", "arm day", "arm workout", "arm exercise", "arm exercises", "bhuja", "baazu", "bazu", "arms workout", "bicep tricep", "biceps triceps"]],
 
   // ───────────── Core ─────────────
-  ["Plank", "Core", ["planks", "plank hold", "forearm plank", "front plank", "high plank", "elbow plank"]],
-  ["Side Plank", "Core", ["side planks", "side plank hold", "lateral plank"]],
+  ["Plank", "Core", ["planks", "plank hold", "forearm plank", "front plank", "high plank", "elbow plank"], "duration"],
+  ["Side Plank", "Core", ["side planks", "side plank hold", "lateral plank"], "duration"],
   ["Plank Shoulder Taps", "Core", ["shoulder taps", "plank taps", "plank shoulder tap", "shoulder tap plank"]],
   ["Plank Jacks", "Core", ["plank jack", "plank jacks exercise"]],
-  ["Reverse Plank", "Core", ["reverse planks", "reverse plank hold"]],
+  ["Reverse Plank", "Core", ["reverse planks", "reverse plank hold"], "duration"],
   ["Plank to Push-Up", "Core", ["up down plank", "up-down plank", "plank up down", "plank to pushup"]],
   ["Hanging Leg Raise", "Core", ["hanging leg raises", "leg raises hanging", "hanging leg lift"]],
   ["Hanging Knee Raise", "Core", ["knee raise", "knee raises", "hanging knee raises", "hanging knee tuck"]],
@@ -264,35 +270,35 @@ const ROWS: Row[] = [
   ["Pallof Press", "Core", ["pallof", "anti rotation press", "pallof presses", "cable pallof press"]],
   ["Dead Bug", "Core", ["dead bugs", "deadbug"]],
   ["Bird Dog", "Core", ["bird dogs", "birddog", "quadruped opposite arm leg"]],
-  ["Hollow Body Hold", "Core", ["hollow hold", "hollow body", "hollow rock", "hollow body rock"]],
+  ["Hollow Body Hold", "Core", ["hollow hold", "hollow body", "hollow rock", "hollow body rock"], "duration"],
   ["Dragon Flag", "Core", ["dragon flags", "bruce lee flag"]],
-  ["L-Sit", "Core", ["l sit", "l sit hold", "l-sit hold", "lsit"]],
+  ["L-Sit", "Core", ["l sit", "l sit hold", "l-sit hold", "lsit"], "duration"],
   ["Heel Touches", "Core", ["heel touch", "alternate heel touch", "alternate heel touches", "heel taps", "heel tap"]],
   ["Toe Touches", "Core", ["toe touch", "toe touch crunch", "toe touches crunch", "reach up toe touch"]],
   ["Windshield Wipers", "Core", ["windshield wiper", "wipers", "lying windshield wipers", "hanging windshield wipers"]],
-  ["Stomach Vacuum", "Core", ["vacuum", "abdominal vacuum", "vacuum pose", "stomach vaccum"]],
+  ["Stomach Vacuum", "Core", ["vacuum", "abdominal vacuum", "vacuum pose", "stomach vaccum"], "duration"],
   ["Nauli Kriya", "Core", ["nauli", "nauli kriya", "abdominal churning", "agnisar", "agnisar kriya", "uddiyana bandha", "uddiyan bandha"]],
   ["Medicine Ball Slams", "Core", ["ball slams", "med ball slam", "slam ball", "medicine ball slam", "slam ball slams", "wall slams"]],
   ["Abs Workout (General)", "Core", ["abs", "core", "abs workout", "core workout", "abs day", "ab workout", "abdominal", "abdominals", "six pack", "pet", "pet ki exercise", "pet ki exercises", "stomach exercise", "belly fat exercise"]],
 
   // ───────────── Cardio ─────────────
-  ["Running", "Cardio", ["run", "jog", "jogging", "outdoor run", "road running", "road run", "daud", "dauda", "daudna", "morning run", "morning jog", "ground run", "ground running", "running outdoor", "long run", "easy run"]],
-  ["Treadmill Run", "Cardio", ["treadmill", "treadmill running", "tm run", "treadmill jogging", "run on treadmill", "treadmill sprint", "treadmill intervals"]],
+  ["Running", "Cardio", ["run", "jog", "jogging", "outdoor run", "road running", "road run", "daud", "dauda", "daudna", "morning run", "morning jog", "ground run", "ground running", "running outdoor", "long run", "easy run"], "duration"],
+  ["Treadmill Run", "Cardio", ["treadmill", "treadmill running", "tm run", "treadmill jogging", "run on treadmill", "treadmill sprint", "treadmill intervals"], "duration"],
   ["Sprints", "Cardio", ["sprint", "sprinting", "sprint intervals", "sprint drills", "100m sprint", "200m sprint", "400m sprint", "dash", "shuttle run", "shuttle runs"]],
   ["Hill Sprints", "Cardio", ["hill run", "hill running", "hill sprint", "hill repeats", "uphill run", "uphill sprint"]],
-  ["Walking", "Cardio", ["walk", "brisk walk", "brisk walking", "morning walk", "evening walk", "power walk", "power walking", "walking outdoor", "walking outside", "night walk", "chalna", "pedal walk", "walk karna", "fast walk", "fast walking"]],
-  ["Incline Treadmill Walk", "Cardio", ["incline walk", "treadmill walk", "incline walking", "incline treadmill", "12 3 30", "12-3-30", "treadmill incline walk", "treadmill walking"]],
-  ["Stationary Bike", "Cardio", ["cycling", "cycle", "spin bike", "exercise bike", "stationary cycle", "bike", "indoor cycling", "upright bike", "recumbent bike"]],
-  ["Outdoor Cycling", "Cardio", ["cycling outdoor", "cycle chalana", "bike ride", "bicycle", "cycle ride", "road cycling", "outdoor cycle", "outdoor bike", "bicycling", "cycle chalana", "mountain biking", "mtb"]],
-  ["Spin Class", "Cardio", ["spinning", "spin", "spin session", "spinning class", "indoor spin"]],
-  ["Assault Bike", "Cardio", ["air bike", "airdyne", "assault bike", "fan bike", "echo bike", "air cycle", "assault air bike"]],
-  ["Rowing Machine", "Cardio", ["rowing", "row machine", "erg", "concept 2", "concept2", "rower", "rowing erg", "indoor rowing", "c2 rower"]],
-  ["Ski Erg", "Cardio", ["skierg", "ski erg machine", "ski machine"]],
-  ["Jump Rope", "Cardio", ["skipping", "rope skipping", "skipping rope", "rassi kood", "rassi kudna", "rassi kudna exercise", "rassi", "jumping rope", "skip rope", "double unders", "double under", "rope jump"]],
+  ["Walking", "Cardio", ["walk", "brisk walk", "brisk walking", "morning walk", "evening walk", "power walk", "power walking", "walking outdoor", "walking outside", "night walk", "chalna", "pedal walk", "walk karna", "fast walk", "fast walking"], "duration"],
+  ["Incline Treadmill Walk", "Cardio", ["incline walk", "treadmill walk", "incline walking", "incline treadmill", "12 3 30", "12-3-30", "treadmill incline walk", "treadmill walking"], "duration"],
+  ["Stationary Bike", "Cardio", ["cycling", "cycle", "spin bike", "exercise bike", "stationary cycle", "bike", "indoor cycling", "upright bike", "recumbent bike"], "duration"],
+  ["Outdoor Cycling", "Cardio", ["cycling outdoor", "cycle chalana", "bike ride", "bicycle", "cycle ride", "road cycling", "outdoor cycle", "outdoor bike", "bicycling", "cycle chalana", "mountain biking", "mtb"], "duration"],
+  ["Spin Class", "Cardio", ["spinning", "spin", "spin session", "spinning class", "indoor spin"], "duration"],
+  ["Assault Bike", "Cardio", ["air bike", "airdyne", "assault bike", "fan bike", "echo bike", "air cycle", "assault air bike"], "duration"],
+  ["Rowing Machine", "Cardio", ["rowing", "row machine", "erg", "concept 2", "concept2", "rower", "rowing erg", "indoor rowing", "c2 rower"], "duration"],
+  ["Ski Erg", "Cardio", ["skierg", "ski erg machine", "ski machine"], "duration"],
+  ["Jump Rope", "Cardio", ["skipping", "rope skipping", "skipping rope", "rassi kood", "rassi kudna", "rassi kudna exercise", "rassi", "jumping rope", "skip rope", "double unders", "double under", "rope jump"], "duration"],
   ["Jumping Jacks", "Cardio", ["jumping jack", "star jump", "star jumps", "jumping jacks exercise", "jack jumps"]],
-  ["Stair Climber", "Cardio", ["stairmaster", "stair master", "stepper", "stair climbing", "stair machine", "step mill", "stepmill", "stair climb"]],
-  ["Stair Running", "Cardio", ["stairs", "stair run", "stairs running", "climbing stairs", "stair repeats", "seedhiyan", "seedhi chadhna", "stadium stairs", "taking stairs"]],
-  ["Elliptical Trainer", "Cardio", ["elliptical", "cross trainer", "cross-trainer", "elliptical machine", "elliptical cardio"]],
+  ["Stair Climber", "Cardio", ["stairmaster", "stair master", "stepper", "stair climbing", "stair machine", "step mill", "stepmill", "stair climb"], "duration"],
+  ["Stair Running", "Cardio", ["stairs", "stair run", "stairs running", "climbing stairs", "stair repeats", "seedhiyan", "seedhi chadhna", "stadium stairs", "taking stairs"], "duration"],
+  ["Elliptical Trainer", "Cardio", ["elliptical", "cross trainer", "cross-trainer", "elliptical machine", "elliptical cardio"], "duration"],
   ["Battle Ropes", "Cardio", ["battle rope", "rope slams", "battle rope waves", "rope waves", "battle rope slams", "power ropes"]],
   ["Sled Push", "Cardio", ["sled pushes", "prowler push", "prowler", "sled pushing", "prowler pushes"]],
   ["Burpees", "Cardio", ["burpee", "burpees exercise", "burpy", "burpie", "burpees box jump", "chest to floor burpee"]],
@@ -304,19 +310,19 @@ const ROWS: Row[] = [
   ["Ladder Drills", "Cardio", ["agility ladder", "speed ladder", "ladder drill", "agility drills", "cone drills", "agility training", "footwork drills"]],
   ["Bear Crawl", "Cardio", ["bear crawls", "bear walk", "crawling", "animal flow", "crab walk", "crab crawl"]],
   ["Squat Thrusts", "Cardio", ["squat thrust", "half burpee", "thrusters bodyweight"]],
-  ["Shadow Boxing", "Cardio", ["shadow box", "shadowboxing", "shadow boxing rounds", "boxing shadow"]],
-  ["Heavy Bag Work", "Cardio", ["punching bag", "boxing bag", "bag work", "boxing", "heavy bag", "bag rounds", "boxing rounds", "punch bag", "focus mitts", "mitt work", "pad work"]],
-  ["Kickboxing", "Cardio", ["kick boxing", "muay thai", "kickboxing class", "kick boxing bag", "cardio kickboxing", "taekwondo", "karate"]],
-  ["Swimming", "Cardio", ["swim", "laps", "swimming laps", "tairaki", "tairna", "pool", "pool workout", "swimming pool", "freestyle swim", "swim laps"]],
-  ["Zumba", "Cardio", ["zumba class", "dance cardio", "dance workout", "aerobics", "aerobic", "aerobic dance", "dancing", "dance", "bhangra", "bollywood dance", "bollywood workout", "dance fitness", "step aerobics"]],
-  ["HIIT", "Cardio", ["hiit workout", "tabata", "circuit training", "interval training", "hiit cardio", "high intensity interval", "high intensity", "circuit", "amrap", "emom", "metcon", "crossfit wod", "wod", "cardio circuit"]],
-  ["Football", "Cardio", ["soccer", "football match", "playing football", "futsal", "football practice"]],
-  ["Badminton", "Cardio", ["shuttle", "badminton match", "playing badminton", "shuttlecock"]],
-  ["Cricket", "Cardio", ["playing cricket", "cricket match", "cricket practice", "net practice", "bowling practice", "batting practice"]],
-  ["Basketball", "Cardio", ["basketball match", "playing basketball", "hoops"]],
-  ["Kabaddi", "Cardio", ["kabbadi", "kabaddi practice", "kho kho", "kho-kho", "kabaddi match", "playing kabaddi"]],
-  ["Tennis", "Cardio", ["table tennis", "tt", "squash", "tennis match", "padel", "pickleball"]],
-  ["Cardio (General)", "Cardio", ["cardio", "cardio session", "cardio workout", "cardio exercise", "cardio day", "cardio machine", "warm up cardio", "cardio karna", "fat burn", "fat burning", "fat loss cardio", "endurance", "conditioning"]],
+  ["Shadow Boxing", "Cardio", ["shadow box", "shadowboxing", "shadow boxing rounds", "boxing shadow"], "duration"],
+  ["Heavy Bag Work", "Cardio", ["punching bag", "boxing bag", "bag work", "boxing", "heavy bag", "bag rounds", "boxing rounds", "punch bag", "focus mitts", "mitt work", "pad work"], "duration"],
+  ["Kickboxing", "Cardio", ["kick boxing", "muay thai", "kickboxing class", "kick boxing bag", "cardio kickboxing", "taekwondo", "karate"], "duration"],
+  ["Swimming", "Cardio", ["swim", "laps", "swimming laps", "tairaki", "tairna", "pool", "pool workout", "swimming pool", "freestyle swim", "swim laps"], "duration"],
+  ["Zumba", "Cardio", ["zumba class", "dance cardio", "dance workout", "aerobics", "aerobic", "aerobic dance", "dancing", "dance", "bhangra", "bollywood dance", "bollywood workout", "dance fitness", "step aerobics"], "duration"],
+  ["HIIT", "Cardio", ["hiit workout", "tabata", "circuit training", "interval training", "hiit cardio", "high intensity interval", "high intensity", "circuit", "amrap", "emom", "metcon", "crossfit wod", "wod", "cardio circuit"], "duration"],
+  ["Football", "Cardio", ["soccer", "football match", "playing football", "futsal", "football practice"], "duration"],
+  ["Badminton", "Cardio", ["shuttle", "badminton match", "playing badminton", "shuttlecock"], "duration"],
+  ["Cricket", "Cardio", ["playing cricket", "cricket match", "cricket practice", "net practice", "bowling practice", "batting practice"], "duration"],
+  ["Basketball", "Cardio", ["basketball match", "playing basketball", "hoops"], "duration"],
+  ["Kabaddi", "Cardio", ["kabbadi", "kabaddi practice", "kho kho", "kho-kho", "kabaddi match", "playing kabaddi"], "duration"],
+  ["Tennis", "Cardio", ["table tennis", "tt", "squash", "tennis match", "padel", "pickleball"], "duration"],
+  ["Cardio (General)", "Cardio", ["cardio", "cardio session", "cardio workout", "cardio exercise", "cardio day", "cardio machine", "warm up cardio", "cardio karna", "fat burn", "fat burning", "fat loss cardio", "endurance", "conditioning"], "duration"],
 
   // ───────────── Full Body / Olympic / Desi ─────────────
   ["Clean and Jerk", "Full Body", ["clean & jerk", "clean and jerks", "c&j", "clean n jerk", "clean jerk"]],
@@ -339,8 +345,8 @@ const ROWS: Row[] = [
   ["Tire Flip", "Full Body", ["tyre flip", "tire flips", "tyre flips", "tire", "tyre", "tire flipping"]],
   ["Sledgehammer Slam", "Full Body", ["sledgehammer", "hammer slam", "tire hit", "tyre hit", "sledge hammer", "hammer swing", "sledgehammer tire"]],
   ["Surya Namaskar", "Full Body", ["suryanamaskar", "surya namaskar", "sun salutation", "sun salutations", "suraj namaskar", "surya namaskara", "namaskar", "suryanamaskara", "sooryanamaskar"]],
-  ["Yoga", "Full Body", ["yog", "asana", "asanas", "yoga session", "hatha yoga", "power yoga", "vinyasa", "vinyasa yoga", "yoga class", "ashtanga", "yoga practice", "pranayam", "pranayama", "yogasana"]],
-  ["Stretching", "Full Body", ["stretch", "stretches", "warm up", "warmup", "cool down", "cooldown", "mobility", "flexibility", "mobility work", "foam rolling", "foam roller", "dynamic stretching", "static stretching", "warm-up", "cool-down"]],
+  ["Yoga", "Full Body", ["yog", "asana", "asanas", "yoga session", "hatha yoga", "power yoga", "vinyasa", "vinyasa yoga", "yoga class", "ashtanga", "yoga practice", "pranayam", "pranayama", "yogasana"], "duration"],
+  ["Stretching", "Full Body", ["stretch", "stretches", "warm up", "warmup", "cool down", "cooldown", "mobility", "flexibility", "mobility work", "foam rolling", "foam roller", "dynamic stretching", "static stretching", "warm-up", "cool-down"], "duration"],
   ["Gada Swing (Mace)", "Full Body", ["gada", "gada swing", "gada training", "steel mace", "mace swing", "mace 360", "360 mace", "macebell", "mace bell", "gada exercise", "gadha", "gada 360", "gada swings", "mace"]],
   ["Mudgar Swing (Indian Club)", "Full Body", ["mudgar", "mugdar", "mudgar swing", "indian club", "indian clubs", "club swing", "club swings", "jori", "joris", "jori swing", "meel", "meels", "mudgar exercise", "indian club swing"]],
   ["Nal Lift (Indian Stone Lock)", "Full Body", ["nal", "nal lifting", "stone lifting", "indian stone lift", "atlas stone", "stone lift", "nal exercise", "stone lock", "gar nal", "garnal", "neck ring", "gar nal exercise", "stone ring"]],
@@ -350,7 +356,12 @@ const ROWS: Row[] = [
   ["Full Body Workout (General)", "Full Body", ["full body", "full body workout", "total body", "total body workout", "full body day", "whole body workout", "poore sharir ki exercise", "full body exercise"]],
 ];
 
-export const EXERCISE_LIBRARY: ExerciseEntry[] = ROWS.map(([name, category, aliases]) => ({ name, category, aliases }));
+export const EXERCISE_LIBRARY: ExerciseEntry[] = ROWS.map(([name, category, aliases, logType]) => ({
+  name,
+  category,
+  aliases,
+  logType,
+}));
 
 // ── Matching ─────────────────────────────────────────────────────────────
 
@@ -647,4 +658,35 @@ export function matchExerciseCategory(query: string): ExerciseCategory | null {
     if (fuzzyHit) return fuzzyHit.item.entry.category;
   }
   return null;
+}
+
+// Same matching strategy as matchExerciseCategory above (kept as a separate
+// function rather than factored together, since the two can legitimately
+// disagree on which tied candidate to trust — category breaks ties by vote,
+// this does too but over logType, and forcing them through one shared
+// lookup would mean reshaping that vote for both at once for no real
+// benefit). Tells the logger which fields to show for a given exercise name:
+// "duration" for cardio machines/sessions and static holds that have no
+// countable rep, "reps" (the default) for everything else. Unmatched/custom
+// exercise names fall back to "reps", same as today's sets+reps form.
+export function exerciseLogType(query: string): "reps" | "duration" {
+  const raw = normalize(query);
+  if (!raw) return "reps";
+
+  for (const attempt of new Set([raw, stripFiller(raw)])) {
+    if (!attempt) continue;
+
+    const ranked = rankTiers(attempt);
+    if (ranked.length > 0) {
+      const bestRank = Math.min(...ranked.map((r) => r.rank));
+      const atBest = ranked.filter((r) => r.rank === bestRank);
+      if (bestRank < 4) return atBest[0].item.entry.logType === "duration" ? "duration" : "reps";
+      const durationVotes = atBest.filter((r) => r.item.entry.logType === "duration").length;
+      return durationVotes > atBest.length / 2 ? "duration" : "reps";
+    }
+
+    const fuzzyHit = fuzzy(attempt, 3)[0];
+    if (fuzzyHit) return fuzzyHit.item.entry.logType === "duration" ? "duration" : "reps";
+  }
+  return "reps";
 }

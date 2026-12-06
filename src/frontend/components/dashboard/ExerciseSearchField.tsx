@@ -10,7 +10,13 @@ import {
   type ExerciseSuggestion,
 } from "@/frontend/lib/exerciseLibrary";
 
-export type ExerciseHistoryEntry = { exerciseName: string; sets: number; reps: number; weightKg: number | null };
+export type ExerciseHistoryEntry = {
+  exerciseName: string;
+  sets: number;
+  reps: number;
+  weightKg: number | null;
+  durationMinutes: number | null;
+};
 
 // Only icons already in the subsetted Material Symbols font (see layout.tsx).
 const CATEGORY_ICON: Record<ExerciseCategory, string> = {
@@ -49,6 +55,7 @@ function escapeRegExp(text: string): string {
 }
 
 function describeSet(entry: ExerciseHistoryEntry): string {
+  if (entry.durationMinutes != null) return `${entry.durationMinutes} min`;
   return `${entry.sets}×${entry.reps}${entry.weightKg ? ` @ ${entry.weightKg}kg` : ""}`;
 }
 

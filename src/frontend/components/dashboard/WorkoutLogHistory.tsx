@@ -48,8 +48,15 @@ function LogRow({ log, kcal }: { log: WorkoutLog; kcal: number | null }) {
   const [sets, setSets] = useState(String(log.sets));
   const [reps, setReps] = useState(String(log.reps));
   const [weightKg, setWeightKg] = useState(log.weightKg != null ? String(log.weightKg) : "");
+  const [durationMinutes, setDurationMinutes] = useState(log.durationMinutes != null ? String(log.durationMinutes) : "20");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Whether this log was a timed entry (cycling, running, a plank hold…)
+  // rather than sets x reps — fixed at the log's own original shape, not
+  // re-derived from the exercise name being edited, so correcting a typo in
+  // the name never flips which fields are shown mid-edit.
+  const isDuration = log.durationMinutes != null;
 
   function cancel() {
     setEditing(false);
@@ -58,27 +65,42 @@ function LogRow({ log, kcal }: { log: WorkoutLog; kcal: number | null }) {
     setSets(String(log.sets));
     setReps(String(log.reps));
     setWeightKg(log.weightKg != null ? String(log.weightKg) : "");
+    setDurationMinutes(log.durationMinutes != null ? String(log.durationMinutes) : "20");
   }
 
   async function handleSave() {
-    const setsNum = Math.trunc(Number(sets));
-    const repsNum = Math.trunc(Number(reps));
-    if (!exerciseName.trim() || !sets.trim() || !reps.trim() || !Number.isFinite(setsNum) || setsNum < 1 || !Number.isFinite(repsNum) || repsNum < 1) {
-      setError("Exercise, sets, and reps are required.");
+    if (!exerciseName.trim()) {
+      setError("Exercise is required.");
       return;
     }
+
+    const body: Record<string, unknown> = { exerciseName: exerciseName.trim() };
+    if (isDuration) {
+      const durationNum = Math.trunc(Number(durationMinutes));
+      if (!durationMinutes.trim() || !Number.isFinite(durationNum) || durationNum < 1) {
+        setError("Duration is required.");
+        return;
+      }
+      body.durationMinutes = durationNum;
+    } else {
+      const setsNum = Math.trunc(Number(sets));
+      const repsNum = Math.trunc(Number(reps));
+      if (!sets.trim() || !reps.trim() || !Number.isFinite(setsNum) || setsNum < 1 || !Number.isFinite(repsNum) || repsNum < 1) {
+        setError("Exercise, sets, and reps are required.");
+        return;
+      }
+      body.sets = setsNum;
+      body.reps = repsNum;
+      body.weightKg = weightKg ? Number(weightKg) : null;
+    }
+
     setError(null);
     setSaving(true);
     try {
       const res = await fetch(`/api/dashboard/workouts/${log.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          exerciseName: exerciseName.trim(),
-          sets: setsNum,
-          reps: repsNum,
-          weightKg: weightKg ? Number(weightKg) : null,
-        }),
+        body: JSON.stringify(body),
       });
       const data = await res.json().catch(() => null);
       if (data?.status !== "ok") {
@@ -100,11 +122,15 @@ function LogRow({ log, kcal }: { log: WorkoutLog; kcal: number | null }) {
           onChange={(e) => setExerciseName(e.target.value)}
           className="w-full rounded-lg bg-surface-container-low border border-surface-variant text-on-surface font-body text-sm px-3 py-2 outline-none focus:border-primary-container"
         />
-        <div className="grid grid-cols-[1fr_1fr_1.3fr] gap-2">
-          <NumberStepper label="Sets" value={sets} min={0} onChange={setSets} />
-          <NumberStepper label="Reps" value={reps} min={0} onChange={setReps} />
-          <WeightStepper value={weightKg} onChange={setWeightKg} />
-        </div>
+        {isDuration ? (
+          <NumberStepper label="Duration (min)" value={durationMinutes} min={0} onChange={setDurationMinutes} />
+        ) : (
+          <div className="grid grid-cols-[1fr_1fr_1.3fr] gap-2">
+            <NumberStepper label="Sets" value={sets} min={0} onChange={setSets} />
+            <NumberStepper label="Reps" value={reps} min={0} onChange={setReps} />
+            <WeightStepper value={weightKg} onChange={setWeightKg} />
+          </div>
+        )}
         {error && <p className="font-body text-xs text-error">{error}</p>}
         <div className="flex gap-2">
           <button
@@ -138,8 +164,7 @@ function LogRow({ log, kcal }: { log: WorkoutLog; kcal: number | null }) {
       </p>
       <div className="flex flex-col items-end shrink-0">
         <p className="font-display text-lg text-primary-container tabular-nums leading-none">
-          {log.sets}×{log.reps}
-          {log.weightKg ? ` @ ${log.weightKg}kg` : ""}
+          {log.durationMinutes != null ? `${log.durationMinutes} min` : `${log.sets}×${log.reps}${log.weightKg ? ` @ ${log.weightKg}kg` : ""}`}
         </p>
         {kcal !== null && (
           <p className="font-body text-[10px] text-outline mt-1">&asymp; {kcal} kcal</p>

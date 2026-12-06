@@ -8,7 +8,8 @@ import type { PrCheckResult } from "@/backend/services/personalRecords";
 import RestTimerBar from "@/frontend/components/dashboard/RestTimerBar";
 import PrCelebration from "@/frontend/components/dashboard/PrCelebration";
 import ExerciseSearchField from "@/frontend/components/dashboard/ExerciseSearchField";
-import { estimateSetCalories } from "@/frontend/lib/calorieBurn";
+import { exerciseLogType } from "@/frontend/lib/exerciseLibrary";
+import { estimateSetCalories, estimateDurationCalories } from "@/frontend/lib/calorieBurn";
 
 function firstNumber(text: string): number | null {
   const match = text.match(/\d+/);
@@ -19,7 +20,13 @@ function normalizeExerciseName(name: string): string {
   return name.trim().toLowerCase();
 }
 
-type LastEntry = { exerciseName: string; sets: number; reps: number; weightKg: number | null };
+type LastEntry = {
+  exerciseName: string;
+  sets: number;
+  reps: number;
+  weightKg: number | null;
+  durationMinutes: number | null;
+};
 
 // A light, conservative progressive-overload nudge — single-variable, never
 // both at once, and never touching sets: a weighted exercise suggests +2.5kg
@@ -51,6 +58,7 @@ export default function WorkoutLogForm({
   const [sets, setSets] = useState("3");
   const [reps, setReps] = useState("10");
   const [weightKg, setWeightKg] = useState("");
+  const [durationMinutes, setDurationMinutes] = useState("20");
   const [submitting, setSubmitting] = useState(false);
   const [suggestion, setSuggestion] = useState<LastEntry | null>(null);
   const [prCelebration, setPrCelebration] = useState<PrCheckResult | null>(null);
@@ -65,7 +73,13 @@ export default function WorkoutLogForm({
     for (const log of logs) {
       const key = normalizeExerciseName(log.exerciseName);
       if (!map.has(key)) {
-        map.set(key, { exerciseName: log.exerciseName, sets: log.sets, reps: log.reps, weightKg: log.weightKg });
+        map.set(key, {
+          exerciseName: log.exerciseName,
+          sets: log.sets,
+          reps: log.reps,
+          weightKg: log.weightKg,
+          durationMinutes: log.durationMinutes,
+        });
       }
     }
     return map;
@@ -79,6 +93,7 @@ export default function WorkoutLogForm({
     setSets(String(entry.sets));
     setReps(String(entry.reps));
     setWeightKg(entry.weightKg != null ? String(entry.weightKg) : "");
+    setDurationMinutes(entry.durationMinutes != null ? String(entry.durationMinutes) : "20");
     setSuggestion(null);
   }
 
@@ -106,6 +121,7 @@ export default function WorkoutLogForm({
     setSets(String(suggestion.sets));
     setReps(String(suggestion.reps));
     setWeightKg(suggestion.weightKg != null ? String(suggestion.weightKg) : "");
+    setDurationMinutes(suggestion.durationMinutes != null ? String(suggestion.durationMinutes) : "20");
     setSuggestion(null);
   }
 
@@ -120,22 +136,67 @@ export default function WorkoutLogForm({
 
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  // Decides which fields this exercise actually needs — a cardio
+  // machine/session or a static hold (cycling, running, plank…) can't
+  // honestly be logged as sets x reps, so those show a single duration
+  // field instead. See exerciseLogType. An exercise not in the library
+  // (custom/unmatched) falls back to "reps", same as before this existed.
+  const logType = useMemo(() => (exerciseName.trim() ? exerciseLogType(exerciseName) : "reps"), [exerciseName]);
+
   const liveKcalEstimate = useMemo(() => {
     if (!memberWeightKg) return null;
+    if (logType === "duration") {
+      const durationNum = Math.trunc(Number(durationMinutes));
+      if (!(durationNum > 0)) return null;
+      return estimateDurationCalories({ durationMinutes: durationNum, memberWeightKg });
+    }
     const setsNum = Math.trunc(Number(sets));
     const repsNum = Math.trunc(Number(reps));
     if (!(setsNum > 0) || !(repsNum > 0)) return null;
     return estimateSetCalories({ sets: setsNum, reps: repsNum, memberWeightKg });
-  }, [sets, reps, memberWeightKg]);
+  }, [logType, sets, reps, durationMinutes, memberWeightKg]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!exerciseName.trim()) {
+      setSubmitError("Exercise is required.");
+      return;
+    }
+
+    if (logType === "duration") {
+      const durationNum = Math.trunc(Number(durationMinutes));
+      if (!durationMinutes.trim() || !Number.isFinite(durationNum) || durationNum < 1) {
+        setSubmitError("Duration is required.");
+        return;
+      }
+      setSubmitError(null);
+      setSubmitting(true);
+      try {
+        const res = await fetch("/api/dashboard/workouts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ exerciseName, durationMinutes: durationNum }),
+        });
+        const data = await res.json().catch(() => null);
+        if (data?.status !== "ok") {
+          setSubmitError(data?.message ?? "Couldn't log that set — try again.");
+          return;
+        }
+        setExerciseName("");
+        setSuggestion(null);
+        router.refresh();
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     // Sets/Reps are free-typed strings now (NumberStepper, matching
     // WeightStepper) — they can be empty or 0 mid-edit, so this is the one
     // place that actually enforces "a real set has at least 1 of each."
     const setsNum = Math.trunc(Number(sets));
     const repsNum = Math.trunc(Number(reps));
-    if (!exerciseName.trim() || !sets.trim() || !reps.trim() || !Number.isFinite(setsNum) || setsNum < 1 || !Number.isFinite(repsNum) || repsNum < 1) {
+    if (!sets.trim() || !reps.trim() || !Number.isFinite(setsNum) || setsNum < 1 || !Number.isFinite(repsNum) || repsNum < 1) {
       setSubmitError("Exercise, sets, and reps are required.");
       return;
     }
@@ -206,8 +267,10 @@ export default function WorkoutLogForm({
         >
           <span className="material-symbols-outlined text-base leading-none shrink-0">repeat</span>
           <span className="min-w-0 truncate">
-            Repeat Last Set — {lastLog.exerciseName} {lastLog.sets}×{lastLog.reps}
-            {lastLog.weightKg ? ` @ ${lastLog.weightKg}kg` : ""}
+            Repeat Last Set — {lastLog.exerciseName}{" "}
+            {lastLog.durationMinutes != null
+              ? `${lastLog.durationMinutes} min`
+              : `${lastLog.sets}×${lastLog.reps}${lastLog.weightKg ? ` @ ${lastLog.weightKg}kg` : ""}`}
           </span>
         </button>
       )}
@@ -235,7 +298,23 @@ export default function WorkoutLogForm({
           required
         />
 
-        {suggestion && (
+        {suggestion && logType === "duration" && (
+          <button
+            type="button"
+            onClick={handleUseSuggestion}
+            className="flex items-center justify-between gap-2 font-body text-xs px-3 py-2.5 rounded-xl bg-surface-container border border-primary-container/40 text-on-surface hover:border-primary-container transition-colors text-left"
+          >
+            <span>
+              Last time:{" "}
+              <span className="text-primary-container font-semibold">
+                {suggestion.durationMinutes ?? 20} min
+              </span>
+            </span>
+            <span className="font-label text-[9px] uppercase text-primary-container shrink-0">Use this</span>
+          </button>
+        )}
+
+        {suggestion && logType === "reps" && (
           <div className="flex flex-col gap-1.5">
             <button
               type="button"
@@ -273,21 +352,25 @@ export default function WorkoutLogForm({
           </div>
         )}
 
-        {/* Weight gets noticeably more width than Sets/Reps (1.3fr vs 1fr) —
-            a 3-digit weight (100kg+, common on leg press/machines) was
-            getting visually clipped behind the flanking +/- buttons in an
-            equal 3-column split, tight enough on mobile to look like the
-            digits vanished rather than just being close to the edge. */}
-        <div className="grid grid-cols-[1fr_1fr_1.3fr] gap-2">
-          <NumberStepper label="Sets" value={sets} min={0} onChange={setSets} />
-          <NumberStepper label="Reps" value={reps} min={0} onChange={setReps} />
-          <WeightStepper value={weightKg} onChange={setWeightKg} />
-        </div>
+        {logType === "duration" ? (
+          <NumberStepper label="Duration (min)" value={durationMinutes} min={0} onChange={setDurationMinutes} />
+        ) : (
+          // Weight gets noticeably more width than Sets/Reps (1.3fr vs 1fr) —
+          // a 3-digit weight (100kg+, common on leg press/machines) was
+          // getting visually clipped behind the flanking +/- buttons in an
+          // equal 3-column split, tight enough on mobile to look like the
+          // digits vanished rather than just being close to the edge.
+          <div className="grid grid-cols-[1fr_1fr_1.3fr] gap-2">
+            <NumberStepper label="Sets" value={sets} min={0} onChange={setSets} />
+            <NumberStepper label="Reps" value={reps} min={0} onChange={setReps} />
+            <WeightStepper value={weightKg} onChange={setWeightKg} />
+          </div>
+        )}
 
         {liveKcalEstimate !== null && (
           <p className="flex items-center gap-1.5 font-body text-xs text-tertiary">
             <span className="material-symbols-outlined text-sm leading-none text-primary-container">local_fire_department</span>
-            &asymp; {liveKcalEstimate} kcal for this set
+            &asymp; {liveKcalEstimate} kcal for this {logType === "duration" ? "session" : "set"}
           </p>
         )}
 
