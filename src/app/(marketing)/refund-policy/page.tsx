@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-const LAST_UPDATED = "26 September 2026";
+const LAST_UPDATED = "8 December 2026";
 
 function H2({ children }: { children: React.ReactNode }) {
   return (
@@ -25,14 +25,6 @@ function P({ children }: { children: React.ReactNode }) {
 
 function Ul({ children }: { children: React.ReactNode }) {
   return <ul className="list-disc pl-5 md:pl-6 font-body text-sm md:text-base text-tertiary leading-relaxed mb-3 flex flex-col gap-1.5">{children}</ul>;
-}
-
-function Placeholder({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="inline-block bg-primary-container/15 text-primary-container border border-primary-container/40 rounded-md px-2 py-0.5 text-xs font-body">
-      {children}
-    </span>
-  );
 }
 
 export default function RefundPolicyPage() {
@@ -52,15 +44,6 @@ export default function RefundPolicyPage() {
 
       <section className="w-full bg-background px-gutter-mobile lg:px-gutter-desktop py-12 lg:py-16">
         <div className="max-w-3xl mx-auto">
-          <div className="bg-surface-container-low border border-primary-container/40 rounded-2xl p-4 mb-8">
-            <p className="font-body text-sm text-on-surface leading-relaxed">
-              <strong>Note for gym management:</strong> the specific numbers on this page (notice periods, refund
-              percentages, freeze allowances) are placeholders — we have not invented figures, since getting these
-              wrong is a real financial/legal exposure. Please confirm each <Placeholder>bracketed</Placeholder>{" "}
-              value against your actual policy before this page goes live.
-            </p>
-          </div>
-
           <P>
             This policy covers how membership fee payments, cancellations, and freezes are handled at{" "}
             {BUSINESS_NAME}. We accept fee payments by UPI, cash, and other manual methods recorded by our
@@ -77,31 +60,25 @@ export default function RefundPolicyPage() {
 
           <H2>2. Cancellations</H2>
           <P>
-            To cancel your membership, contact us in person, by phone, or by WhatsApp using the details below.{" "}
-            <Placeholder>[Notice period required before cancellation takes effect — e.g. immediate, or N days —
-            to be confirmed by gym management.]</Placeholder>
+            To cancel your membership, contact us in person, by phone, or by WhatsApp using the details below.
+            Cancellation takes effect immediately — no advance notice period is required.
           </P>
 
           <H2>3. Refunds</H2>
           <Ul>
+            <li>The unused portion of a prepaid plan is not refundable once paid, regardless of how much of the plan period remains.</li>
+            <li>Registration or joining fees, if any, are non-refundable.</li>
             <li>
-              <Placeholder>[Whether the unused portion of a prepaid plan is refundable, and if so, on what
-              basis (pro-rata, flat percentage, or not at all) — to be confirmed by gym management.]</Placeholder>
-            </li>
-            <li>
-              <Placeholder>[Refund method and timeline once approved — e.g. bank transfer within N business
-              days — to be confirmed by gym management.]</Placeholder>
-            </li>
-            <li>
-              Registration or joining fees, if any, are{" "}
-              <Placeholder>[refundable / non-refundable — to be confirmed by gym management]</Placeholder>.
+              The one exception is a genuine billing error on our part (e.g. a duplicate or accidental charge)
+              — in that case, the incorrect amount is credited against your next due payment rather than
+              refunded in cash.
             </li>
           </Ul>
 
           <H2>4. Membership Freezes / Holds</H2>
           <P>
-            <Placeholder>[Whether members can pause/freeze a membership for medical or travel reasons, how many
-            times per year, for how long, and whether a fee applies — to be confirmed by gym management.]</Placeholder>
+            We do not offer membership freezes or holds. Your membership duration runs continuously from your
+            payment date regardless of travel, injury, or other absence.
           </P>
 
           <H2>5. Trial Period</H2>

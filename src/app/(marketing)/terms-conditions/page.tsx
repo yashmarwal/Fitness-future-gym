@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-const LAST_UPDATED = "26 September 2026";
+const LAST_UPDATED = "8 December 2026";
 
 function H2({ children }: { children: React.ReactNode }) {
   return (
@@ -56,21 +56,18 @@ export default function TermsConditionsPage() {
           <P>
             {BUSINESS_NAME} operates a physical gym at {BUSINESS_ADDRESS.streetAddress},{" "}
             {BUSINESS_ADDRESS.addressLocality} {BUSINESS_ADDRESS.postalCode}, and the website/app that supports
-            membership management, attendance, and fitness tracking for our members.{" "}
-            <span className="text-primary-container">
-              [Registered business name/entity type and any GST/business registration number, if applicable, to be
-              confirmed by gym management and added here.]
-            </span>
+            membership management, attendance, and fitness tracking for our members. {BUSINESS_NAME} operates
+            as an unregistered local business (proprietorship), not a GST-registered entity.
           </P>
 
           <H2>2. Eligibility &amp; Accounts</H2>
           <Ul>
             <li>You must provide accurate, current information (name, contact number, email) when creating an account.</li>
             <li>
-              Members under 18 require a parent or guardian&apos;s consent to join and to have their data
-              processed as described in our{" "}
+              We welcome members aged 15 and above. Anyone under 18 is a minor under Indian law and must have
+              a parent or guardian co-sign the membership agreement and consent on their behalf to the data
+              processing described in our{" "}
               <Link href="/privacy-policy" className="text-primary-container hover:underline">Privacy Policy</Link>.
-              <span className="text-primary-container"> [Minimum age / guardian-consent process to be confirmed by gym management.]</span>
             </li>
             <li>You are responsible for keeping your login/verification code confidential and for all activity under your account.</li>
             <li>Your digital membership card and QR code are personal to you and must not be shared or used to check in another person.</li>
@@ -132,8 +129,7 @@ export default function TermsConditionsPage() {
           <H2>9. Governing Law &amp; Dispute Resolution</H2>
           <P>
             These terms are governed by the laws of India. Any dispute arising out of or relating to these terms
-            or your membership will be subject to the exclusive jurisdiction of the courts at{" "}
-            <span className="text-primary-container">[city/district to be confirmed by gym management — typically the city where the gym is registered/operates, e.g. Delhi]</span>.
+            or your membership will be subject to the exclusive jurisdiction of the courts at Delhi.
           </P>
 
           <H2>10. Changes To These Terms</H2>

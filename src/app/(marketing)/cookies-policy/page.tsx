@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-const LAST_UPDATED = "26 September 2026";
+const LAST_UPDATED = "8 December 2026";
 
 function H2({ children }: { children: React.ReactNode }) {
   return (

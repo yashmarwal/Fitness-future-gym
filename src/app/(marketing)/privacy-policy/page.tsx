@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-const LAST_UPDATED = "17 October 2026";
+const LAST_UPDATED = "8 December 2026";
 
 function H2({ children }: { children: React.ReactNode }) {
   return (
@@ -127,9 +127,9 @@ export default function PrivacyPolicyPage() {
           <H2>4. How Long We Keep It</H2>
           <P>
             Core account information (your name, contact details, membership, and fee records) is kept for as
-            long as your membership is active, and for a reasonable period afterward for accounting and legal
-            record-keeping purposes{" "}
-            <span className="text-primary-container">[exact post-membership retention period to be confirmed by gym management]</span>.
+            long as you remain an active member. If you become inactive for around 4 months, we&apos;ll notify
+            you by WhatsApp and email first, and your account — along with its associated records — is
+            automatically deleted 48 hours later if you haven&apos;t returned by then.
           </P>
           <P>Granular activity logs are automatically deleted on a rolling basis:</P>
           <Ul>
@@ -173,19 +173,17 @@ export default function PrivacyPolicyPage() {
 
           <H2>7. Grievance Officer &amp; Contact</H2>
           <P>
-            For any question about this policy, or to exercise your rights above, contact:
+            For any question about this policy, or to exercise your rights above, contact our Grievance
+            Officer:
           </P>
           <P>
-            <strong className="text-on-surface">{BUSINESS_NAME}</strong>
+            <strong className="text-on-surface">Coach Vaibhav, {BUSINESS_NAME}</strong>
             <br />
             {BUSINESS_ADDRESS.streetAddress}, {BUSINESS_ADDRESS.addressLocality} {BUSINESS_ADDRESS.postalCode}
             <br />
             Email: <a href={`mailto:${BUSINESS_EMAIL}`} className="text-primary-container hover:underline">{BUSINESS_EMAIL}</a>
             <br />
             Phone: <a href={`tel:${BUSINESS_PHONE_PRIMARY}`} className="text-primary-container hover:underline">{BUSINESS_PHONE_PRIMARY}</a>
-          </P>
-          <P>
-            <span className="text-primary-container">[The DPDP Act requires a named Grievance Officer contact to be published — gym management should confirm a named individual for this role.]</span>
           </P>
 
           <H2>8. Changes To This Policy</H2>
