@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import TvFeed from "@/frontend/components/tv/TvFeed";
 
-// Public, no-login — meant to be opened once on a gym TV/display device and
-// left running. See /api/tv/feed for what it shows and why it's safe to be
-// unauthenticated (first names + achievements only, nothing sensitive).
+// Gated in proxy.ts (member or admin session required) — meant to be opened
+// once on a gym TV/display device, signed in as staff, and left running.
 export const metadata: Metadata = {
   title: "Live — Fitness Future Gym",
   robots: { index: false, follow: false },

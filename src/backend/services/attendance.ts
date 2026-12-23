@@ -38,7 +38,7 @@ const MORNING_END_MIN = 12 * 60; // 12:00 PM
 const EVENING_START_MIN = 16 * 60; // 4:00 PM
 const EVENING_END_MIN = 22 * 60 + 30; // 10:30 PM
 
-function isWithinAttendanceHours(): boolean {
+export function isWithinAttendanceHours(): boolean {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "Asia/Kolkata",
     hour: "numeric",
@@ -53,6 +53,16 @@ function isWithinAttendanceHours(): boolean {
     (totalMinutes >= MORNING_START_MIN && totalMinutes <= MORNING_END_MIN) ||
     (totalMinutes >= EVENING_START_MIN && totalMinutes <= EVENING_END_MIN)
   );
+}
+
+// Same three checks applyCheckInConsequences uses below (Sunday, admin
+// holiday, then the floor's actual hours) — pulled out so the TV feature
+// can show a "closed" screen using the exact same definition of "open"
+// members get at the door, instead of a second, driftable one.
+export async function isGymOpenNow(): Promise<boolean> {
+  if (getIstWeekday() === "Sunday") return false;
+  if (await getTodayHoliday()) return false;
+  return isWithinAttendanceHours();
 }
 
 export type MemberRow = {

@@ -33,6 +33,10 @@ type FeedItem = {
 // background noise by comparison and can poll slower.
 const ROOMS_POLL_MS = 3000;
 const FEED_POLL_MS = 8000;
+// While the gym's closed there's nothing live to show — poll far less
+// often, just enough to notice re-opening without hammering the API all
+// night/Sunday the way the open-hours cadence above would.
+const CLOSED_POLL_MS = 5 * 60 * 1000;
 
 // A gym TV has nobody there to scroll it — past a comfortable grid, extra
 // live rooms would just fall off the bottom of the screen and never be
@@ -491,6 +495,11 @@ export default function TvFeed() {
   const [showSplash, setShowSplash] = useState(true);
   const [rooms, setRooms] = useState<LiveRoom[]>([]);
   const [items, setItems] = useState<FeedItem[]>([]);
+  const [gymOpen, setGymOpen] = useState(true);
+  // Mirrors gymOpen for the feed-poll effect below, which has its own
+  // closure and can't see state updates from the rooms-poll effect —
+  // same pattern as prevScoresRef etc. further down.
+  const gymOpenRef = useRef(true);
   const [now, setNow] = useState(() => Date.now());
   const [clockNow, setClockNow] = useState(() => new Date());
   const [page, setPage] = useState(0);
@@ -523,15 +532,32 @@ export default function TvFeed() {
 
   useEffect(() => {
     let cancelled = false;
+    let timeoutId: ReturnType<typeof setTimeout>;
+    function scheduleNext() {
+      if (cancelled) return;
+      // Same cadence while open/visible as before; backs off hard once the
+      // gym's closed since there's nothing live to catch, same as the
+      // hidden-tab skip above does for a backgrounded screen.
+      timeoutId = setTimeout(poll, gymOpenRef.current ? ROOMS_POLL_MS : CLOSED_POLL_MS);
+    }
     async function poll() {
       // Skip the fetch entirely while this screen isn't actually visible
       // (tab backgrounded, display asleep) — same cadence resumes the
       // instant it's visible again, nothing else about the polling changes.
-      if (document.hidden) return;
+      if (document.hidden) {
+        scheduleNext();
+        return;
+      }
       try {
         const res = await fetch("/api/tv/rooms", { cache: "no-store" });
         const data = await res.json();
-        if (cancelled || !Array.isArray(data?.rooms)) return;
+        if (cancelled || !Array.isArray(data?.rooms)) {
+          scheduleNext();
+          return;
+        }
+        const open = data.open !== false;
+        gymOpenRef.current = open;
+        setGymOpen(open);
         const rawRooms: LiveRoom[] = data.rooms;
 
         const prevScores = prevScoresRef.current;
@@ -574,12 +600,12 @@ export default function TvFeed() {
       } catch {
         // Transient network hiccup — the next poll just tries again.
       }
+      scheduleNext();
     }
     poll();
-    const id = setInterval(poll, ROOMS_POLL_MS);
     return () => {
       cancelled = true;
-      clearInterval(id);
+      clearTimeout(timeoutId);
       if (alertTimeoutRef.current) clearTimeout(alertTimeoutRef.current);
     };
   }, []);
@@ -587,7 +613,7 @@ export default function TvFeed() {
   useEffect(() => {
     let cancelled = false;
     async function poll() {
-      if (document.hidden) return;
+      if (document.hidden || !gymOpenRef.current) return;
       try {
         const res = await fetch("/api/tv/feed", { cache: "no-store" });
         const data = await res.json();
@@ -755,7 +781,13 @@ export default function TvFeed() {
       </div>
 
       <div className="flex-1 min-h-0 overflow-hidden flex flex-col gap-3 sm:gap-4 px-4 sm:px-6 lg:px-10 py-3 sm:py-5">
-        {rooms.length === 0 ? (
+        {!gymOpen ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center">
+            <span className="material-symbols-outlined text-white/15 text-5xl sm:text-7xl leading-none">bedtime</span>
+            <p className="font-display text-xl sm:text-3xl uppercase text-white/30">Gym is closed</p>
+            <p className="font-body text-sm sm:text-lg text-white/20 px-4">Playground Live resumes when the gym reopens</p>
+          </div>
+        ) : rooms.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center">
             <span className="material-symbols-outlined text-white/15 text-5xl sm:text-7xl leading-none">group</span>
             <p className="font-display text-xl sm:text-3xl uppercase text-white/30">No matches right now</p>

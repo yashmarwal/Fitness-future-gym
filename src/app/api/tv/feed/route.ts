@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/backend/db/client";
 import { finalizeDueRooms } from "@/backend/services/playground";
+import { getMemberSession, getAdminSession } from "@/backend/auth/session";
 
-// Public, unauthenticated — this is meant to be left open on a gym TV/
-// display device all day, the same way /api/attendance (the QR check-in
-// poster) needs no session. Playground-only: PRs and Beast Mode records
-// used to be mixed in here too, but a single active member can rack up
-// several PRs across different exercises in one sitting, which just
-// repeated their name over and over in the ticker. Restricting this to
-// Playground wins keeps it to one real "event" per entry.
+// Gated to signed-in members/admins — same posture as /api/tv/rooms.
+// Playground-only: PRs and Beast Mode records used to be mixed in here
+// too, but a single active member can rack up several PRs across
+// different exercises in one sitting, which just repeated their name over
+// and over in the ticker. Restricting this to Playground wins keeps it to
+// one real "event" per entry.
 export const dynamic = "force-dynamic";
 
 type FeedItem = {
@@ -29,6 +29,11 @@ function firstNameOf(members: unknown): string | null {
 }
 
 export async function GET() {
+  const [member, admin] = await Promise.all([getMemberSession(), getAdminSession()]);
+  if (!member && !admin) {
+    return NextResponse.json({ status: "error", items: [] }, { status: 401 });
+  }
+
   const db = getDb();
 
   // A room only finalizes (picks a winner) lazily, when a participant

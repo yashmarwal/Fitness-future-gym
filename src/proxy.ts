@@ -62,6 +62,17 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
+  if (pathname === "/tv") {
+    const memberToken = request.cookies.get(MEMBER_COOKIE)?.value;
+    const adminToken = request.cookies.get(ADMIN_COOKIE)?.value;
+    const memberSession = memberToken ? await verifySession<MemberSession>(memberToken) : null;
+    const adminSession = adminToken ? await verifySession<AdminSession>(adminToken) : null;
+    if (!memberSession && !adminSession) {
+      return NextResponse.redirect(new URL("/login", request.url));
+    }
+    return NextResponse.next();
+  }
+
   if (pathname.startsWith("/admin-2G") && pathname !== "/admin-2G/login") {
     const token = request.cookies.get(ADMIN_COOKIE)?.value;
     const session = token ? await verifySession<AdminSession>(token) : null;
@@ -89,5 +100,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/dashboard/:path*", "/admin-2G/:path*"],
+  matcher: ["/", "/dashboard/:path*", "/admin-2G/:path*", "/tv"],
 };
