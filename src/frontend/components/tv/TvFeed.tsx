@@ -524,6 +524,10 @@ export default function TvFeed() {
   useEffect(() => {
     let cancelled = false;
     async function poll() {
+      // Skip the fetch entirely while this screen isn't actually visible
+      // (tab backgrounded, display asleep) — same cadence resumes the
+      // instant it's visible again, nothing else about the polling changes.
+      if (document.hidden) return;
       try {
         const res = await fetch("/api/tv/rooms", { cache: "no-store" });
         const data = await res.json();
@@ -583,6 +587,7 @@ export default function TvFeed() {
   useEffect(() => {
     let cancelled = false;
     async function poll() {
+      if (document.hidden) return;
       try {
         const res = await fetch("/api/tv/feed", { cache: "no-store" });
         const data = await res.json();

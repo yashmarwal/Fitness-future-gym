@@ -355,6 +355,7 @@ function RoomView({ roomId, myMemberId, onExit }: { roomId: string; myMemberId: 
   useEffect(() => {
     let cancelled = false;
     async function poll() {
+      if (document.hidden) return;
       const res = await fetch(`/api/dashboard/playground/rooms/${roomId}`);
       const data = await res.json().catch(() => null);
       if (!cancelled && data?.status === "ok") setRoom(data.room);

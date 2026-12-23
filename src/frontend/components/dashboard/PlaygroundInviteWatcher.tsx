@@ -31,6 +31,7 @@ export default function PlaygroundInviteWatcher() {
   useEffect(() => {
     let cancelled = false;
     async function poll() {
+      if (document.hidden) return;
       try {
         const res = await fetch("/api/dashboard/playground/rooms");
         const data = await res.json().catch(() => null);
